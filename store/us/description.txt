@@ -1,0 +1,9 @@
+Residual Stream is a 13-layer instrument for decoder-only Transformers — not another AI course catalog.
+
+The first three layers are free and complete: next-token, tokenize, embed. Layer 4 (attention) is the door. You will watch a real causal softmax: the first row of “I love cats” is [1, 0, 0] because the future does not exist yet.
+
+Lifetime unlock for the remaining layers plus a graduation exam. One purchase, not a subscription. Product ID: unlock.lifetime.
+
+Built for engineers who can call an API but cannot draw Q·K, students who copy √dₖ without a model, and career-switchers still reading model cards as vocabulary lists.
+
+The matrices on the bench are computed, not faked.

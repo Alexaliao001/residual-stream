@@ -1,0 +1,7 @@
+Geologica — SIL Open Font License 1.1
+https://github.com/googlefonts/geologica
+
+IBM Plex Mono — SIL Open Font License 1.1
+https://github.com/IBM/plex
+
+Latin subsets only; CJK falls back to PingFang / Hiragino on device.

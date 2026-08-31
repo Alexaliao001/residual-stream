@@ -1,0 +1,13 @@
+{
+  "app_name": "残差流",
+  "app_name_en": "Residual Stream",
+  "bundle_id": "app.residualstream.lab",
+  "sku": "unlock.lifetime",
+  "price_usd": "17.99",
+  "price_cny": "98",
+  "category": "Education",
+  "age": "4+",
+  "support_email": "hello@residual-stream.app",
+  "privacy_url": "https://residual-stream.app/privacy.html",
+  "marketing_url": "https://residual-stream.app"
+}

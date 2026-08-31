@@ -1,0 +1,24 @@
+{
+  "name": "残差流",
+  "short_name": "残差流",
+  "description": "把 decoder-only LLM 拧开，直到只剩残差流。",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#1a1824",
+  "theme_color": "#1a1824",
+  "lang": "zh-CN",
+  "icons": [
+    {
+      "src": "./icon-1024.png",
+      "sizes": "1024x1024",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

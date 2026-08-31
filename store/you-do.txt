@@ -1,0 +1,5 @@
+1. 付 Apple Developer 99 美元，开 Small Business Program（佣金 15%）。
+2. App Store Connect 建 App：bundle app.residualstream.lab，仅 iPhone，竖屏。内购非消耗型 unlock.lifetime，价格 $17.99 / ¥98。
+3. 把 store/cn、store/us 文案、store/assets/icon-1024.png、fastlane/screenshots 贴进商店页。截图已是 1320×2868（iPhone 6.9"）。重拍：先 npm run dev，再 npm run shots。
+4. Xcode 选 Team，用 Products.storekit 测内购；Archive → TestFlight。隐私 URL 必须是已上线的 public/privacy.html。
+5. 按 store/ads 拍 15 秒 App Preview；上架后 ASA 只买「Transformer」「注意力机制」。CPI > $12 就停。

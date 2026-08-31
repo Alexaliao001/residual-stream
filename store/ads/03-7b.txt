@@ -1,0 +1,4 @@
+V2EX / 即刻 · 拼出 7B
+贴真实 8 维 softmax 表 + TestFlight 链。
+标题只写：decoder-only 就是 next token 机器。
+禁：增长黑话。

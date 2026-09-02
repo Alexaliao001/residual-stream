@@ -96,8 +96,15 @@ function ActiveStep({ lesson }: { lesson: Lesson }) {
                 className={cls}
                 disabled={lesson.revealed}
                 onClick={(e) => {
-                  if (s.kind === "predict") feedback.tap();
-                  else if (i === s.answer) {
+                  if (s.kind === "predict") {
+                    feedback.tap();
+                    if (i === s.answer) {
+                      window.setTimeout(() => {
+                        feedback.success();
+                        burstAt(e.currentTarget);
+                      }, 160);
+                    }
+                  } else if (i === s.answer) {
                     feedback.success();
                     burstAt(e.currentTarget);
                   } else feedback.error();

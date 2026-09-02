@@ -276,22 +276,21 @@ body {
   }
 }
 
-/* ---------- 热力图逐行揭示 ---------- */
+/* ---------- 热力图逐行揭示（行 remount 时自动重播） ---------- */
 .matrix-reveal tr {
-  opacity: 0;
-  transform: translateX(-6px);
+  animation: matrix-row-in 0.36s var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * 45ms);
 }
 
-.matrix-reveal tr.in {
-  opacity: 1;
-  transform: none;
-  transition:
-    opacity 0.32s var(--ease-out) calc(var(--i, 0) * 45ms),
-    transform 0.32s var(--ease-out) calc(var(--i, 0) * 45ms);
-}
-
-.matrix td.pulse {
-  animation: stat-pop 0.5s var(--ease-spring);
+@keyframes matrix-row-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 /* 热力图悬停十字高亮 */
@@ -317,8 +316,7 @@ body {
     border-color var(--dur-fast) ease;
 }
 
-.cue:hover,
-.cue.on {
+.cue:hover {
   background: var(--filament);
   color: #fff8f2;
   border-bottom-color: var(--filament);
@@ -1302,13 +1300,13 @@ a {
 .choice.good {
   border-color: var(--ok);
   background: #e7f4ef;
-  animation: answer-good var(--dur-med) var(--ease-spring);
+  animation: ring-out 0.6s var(--ease-out);
 }
 
 .choice.bad {
   border-color: var(--bad);
   background: #fbece7;
-  animation: answer-bad 0.32s ease;
+  animation: shake-x 0.4s var(--ease-out);
 }
 
 .why {

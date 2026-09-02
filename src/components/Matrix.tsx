@@ -6,13 +6,15 @@ type Props = {
   rowLabels?: string[];
   colLabels?: string[];
   asProb?: boolean;
-  /** 逐行交错揭示（注意力教学时刻） */
+  /** 逐行交错揭示（注意力教学时刻）；数据签名变化时重播 */
   reveal?: boolean;
+  /** reveal 重播的触发签名（如当前词序列） */
+  revealKey?: string;
   /** 悬停十字高亮（当前 query 行 / 当前 key 列） */
   crosshair?: { row: number; col?: number } | null;
 };
 
-export function Matrix({ data, rowLabels, colLabels, asProb, reveal, crosshair }: Props) {
+export function Matrix({ data, rowLabels, colLabels, asProb, reveal, revealKey, crosshair }: Props) {
   const [hover, setHover] = useState<{ i: number; j: number } | null>(null);
   const finite = data.flat().filter((x) => Number.isFinite(x));
   const max = Math.max(0.001, ...finite.map((x) => Math.abs(x)));
@@ -39,8 +41,7 @@ export function Matrix({ data, rowLabels, colLabels, asProb, reveal, crosshair }
         <tbody>
           {data.map((row, i) => (
             <tr
-              key={i}
-              className={reveal ? "in" : undefined}
+              key={reveal ? `${revealKey ?? "r"}-${rowLabels?.[i] ?? ""}-${i}` : i}
               style={reveal ? ({ "--i": i } as CSSProperties) : undefined}
             >
               {rowLabels && (

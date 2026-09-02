@@ -77,6 +77,13 @@ function ChapterLesson({
     if (lesson.finished) wasDone.current = true;
   }, [lesson.finished]);
 
+  useEffect(() => {
+    if (lesson.met && lesson.step?.kind === "do") {
+      feedback.success();
+      burstAt(benchRef.current, 18);
+    }
+  }, [lesson.met, lesson.step]);
+
   return (
     <div className="lesson">
       <header className="chapter-head">

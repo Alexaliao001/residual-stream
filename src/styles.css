@@ -84,6 +84,261 @@ body {
   line-height: 1.55;
 }
 
+/* ---------- 环境层：工程网格 + 铜光粒子 ---------- */
+.ambient {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.ambient-grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(26, 24, 36, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(26, 24, 36, 0.045) 1px, transparent 1px);
+  background-size: 26px 26px;
+  mask-image: radial-gradient(120% 90% at 50% 0%, #000 30%, transparent 85%);
+  -webkit-mask-image: radial-gradient(120% 90% at 50% 0%, #000 30%, transparent 85%);
+}
+
+.ambient-p {
+  position: absolute;
+  border-radius: 50%;
+  opacity: 0;
+  animation: ambient-drift ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.ambient-p.filament {
+  background: radial-gradient(circle, #f0b07a 0%, rgba(224, 122, 61, 0.55) 55%, transparent 75%);
+  box-shadow: 0 0 14px rgba(224, 122, 61, 0.5);
+}
+
+.ambient-p.arc {
+  background: radial-gradient(circle, #a99cff 0%, rgba(109, 92, 255, 0.5) 55%, transparent 75%);
+  box-shadow: 0 0 14px rgba(109, 92, 255, 0.45);
+}
+
+@keyframes ambient-drift {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 24px, 0) scale(0.7);
+  }
+  12% {
+    opacity: 0.85;
+  }
+  50% {
+    opacity: 0.55;
+    transform: translate3d(26px, -34px, 0) scale(1.05);
+  }
+  88% {
+    opacity: 0.8;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-14px, -72px, 0) scale(0.75);
+  }
+}
+
+.shell {
+  position: relative;
+  z-index: 1;
+}
+
+/* ---------- 滚动入场（data-reveal，交错显现） ---------- */
+[data-reveal] {
+  opacity: 0;
+  transform: translateY(10px);
+}
+
+[data-reveal].in {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 0.44s var(--ease-out) calc(var(--i, 0) * 32ms),
+    transform 0.44s var(--ease-out) calc(var(--i, 0) * 32ms);
+}
+
+/* ---------- 统计数字跳动 ---------- */
+@keyframes stat-pop {
+  0% {
+    transform: scale(0.92);
+    opacity: 0.4;
+  }
+  60% {
+    transform: scale(1.06);
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.stat-pop {
+  animation: stat-pop var(--dur-slow) var(--ease-spring) both;
+}
+
+/* ---------- 答题反馈 ---------- */
+@keyframes shake-x {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-5px);
+  }
+  40% {
+    transform: translateX(5px);
+  }
+  60% {
+    transform: translateX(-3px);
+  }
+  80% {
+    transform: translateX(3px);
+  }
+}
+
+.answer-bad {
+  animation: shake-x 0.4s var(--ease-out);
+}
+
+@keyframes ring-out {
+  0% {
+    box-shadow: 0 0 0 0 rgba(31, 157, 124, 0.45);
+  }
+  100% {
+    box-shadow: 0 0 0 16px rgba(31, 157, 124, 0);
+  }
+}
+
+.answer-good {
+  animation: ring-out 0.6s var(--ease-out);
+}
+
+/* ---------- 庆祝粒子迸发 ---------- */
+.burst {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 60;
+  overflow: hidden;
+}
+
+.burst i {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  opacity: 0;
+  animation: burst-fly 0.9s var(--ease-out) forwards;
+}
+
+@keyframes burst-fly {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0deg) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--dx), var(--dy)) rotate(var(--rot)) scale(0.3);
+  }
+}
+
+/* ---------- 织线描画（pathLength=1 归一化） ---------- */
+.loom-draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: loom-draw var(--dur-slow) var(--ease-out) forwards;
+}
+
+@keyframes loom-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.loom-thread.loom-strong {
+  animation:
+    loom-draw var(--dur-slow) var(--ease-out) forwards,
+    loom-breathe 2.6s ease-in-out 0.7s infinite;
+}
+
+@keyframes loom-breathe {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.66;
+  }
+}
+
+/* ---------- 热力图逐行揭示 ---------- */
+.matrix-reveal tr {
+  opacity: 0;
+  transform: translateX(-6px);
+}
+
+.matrix-reveal tr.in {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 0.32s var(--ease-out) calc(var(--i, 0) * 45ms),
+    transform 0.32s var(--ease-out) calc(var(--i, 0) * 45ms);
+}
+
+.matrix td.pulse {
+  animation: stat-pop 0.5s var(--ease-spring);
+}
+
+/* 热力图悬停十字高亮 */
+.matrix td.focus-cross {
+  outline: 2px solid rgba(240, 176, 122, 0.9);
+  outline-offset: -2px;
+  z-index: 2;
+}
+
+/* ---------- 线索词（文字 ↔ 仪器联动） ---------- */
+.cue {
+  color: inherit;
+  border: 0;
+  background: none;
+  padding: 0 0 1px;
+  border-bottom: 1px dashed rgba(224, 122, 61, 0.6);
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+  transition:
+    background var(--dur-fast) ease,
+    color var(--dur-fast) ease,
+    border-color var(--dur-fast) ease;
+}
+
+.cue:hover,
+.cue.on {
+  background: var(--filament);
+  color: #fff8f2;
+  border-bottom-color: var(--filament);
+  border-radius: 2px;
+}
+
+.cue-hit {
+  animation: cue-hit 0.9s var(--ease-out);
+}
+
+@keyframes cue-hit {
+  0%,
+  60% {
+    box-shadow: 0 0 0 2px rgba(224, 122, 61, 0.55);
+  }
+  100% {
+    box-shadow: 0 0 0 2px transparent;
+  }
+}
+
 button,
 input,
 select,
@@ -884,6 +1139,24 @@ a {
   background: #fff;
 }
 
+.play-ctl {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.btn.small {
+  padding: 7px 12px;
+  font-size: 12.5px;
+  border-radius: 10px;
+}
+
+.btn.small.ghost {
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid var(--card-edge);
+}
+
 .chip {
   border: 1px solid var(--card-edge);
   background: #fff;
@@ -1650,5 +1923,16 @@ html.shot .music-credit {
   *::after {
     transition: none !important;
     animation: none !important;
+  }
+
+  [data-reveal],
+  .matrix-reveal tr {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+
+  .loom-draw {
+    stroke-dasharray: none;
+    stroke-dashoffset: 0;
   }
 }

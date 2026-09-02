@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { Ambient } from "./components/Ambient";
+import { BurstLayer } from "./components/BurstLayer";
 import { ChapterView } from "./components/ChapterView";
 import { Exam } from "./components/Exam";
 import { Glossary } from "./components/Glossary";
@@ -162,22 +164,26 @@ export default function App() {
   const showShare = Boolean(shareCh && shareId && !progress.shareSeen[shareId]);
 
   return (
-    <Shell route={route} progress={progress} onOpen={enterLayer} onIdentity={changeIdentity}>
-      {body}
-      {showShare && shareCh && (
-        <ShareSheet
-          layer={String(shareCh.index).padStart(2, "0")}
-          title={shareCh.title}
-          identity={progress.identity}
-          onClose={() => {
-            setProgress((p) => ({
-              ...p,
-              shareSeen: { ...p.shareSeen, [shareCh.id]: true },
-            }));
-            setShareId(null);
-          }}
-        />
-      )}
-    </Shell>
+    <>
+      <Ambient />
+      <BurstLayer />
+      <Shell route={route} progress={progress} onOpen={enterLayer} onIdentity={changeIdentity}>
+        {body}
+        {showShare && shareCh && (
+          <ShareSheet
+            layer={String(shareCh.index).padStart(2, "0")}
+            title={shareCh.title}
+            identity={progress.identity}
+            onClose={() => {
+              setProgress((p) => ({
+                ...p,
+                shareSeen: { ...p.shareSeen, [shareCh.id]: true },
+              }));
+              setShareId(null);
+            }}
+          />
+        )}
+      </Shell>
+    </>
   );
 }

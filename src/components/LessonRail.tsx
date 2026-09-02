@@ -1,6 +1,8 @@
+import { burstAt } from "./BurstLayer";
 import { feedback } from "../lib/feedback";
 import { pick, useLang } from "../lib/i18n";
 import type { Lesson, LessonStep } from "../lib/lesson";
+import { spotlight } from "../lib/spotlight";
 import type { Bi } from "../types";
 
 const KIND_LABEL: Record<LessonStep["kind"], Bi> = {
@@ -30,7 +32,23 @@ function ActiveStep({ lesson }: { lesson: Lesson }) {
         )}
         {s.kind === "do" && lesson.met && <span className="wait-pill ok">{pick({ zh: "做到了", en: "done" })}</span>}
       </div>
-      <p className="step-body">{pick(s.body)}</p>
+      <p className="step-body">
+        {s.kind === "do" ? (
+          <button
+            type="button"
+            className="cue"
+            onClick={() => {
+              feedback.tap();
+              spotlight();
+            }}
+            aria-label={pick({ zh: "跳到台面", en: "Jump to the bench" })}
+          >
+            {pick(s.body)}
+          </button>
+        ) : (
+          pick(s.body)
+        )}
+      </p>
 
       {s.kind === "read" && (
         <button
@@ -69,17 +87,20 @@ function ActiveStep({ lesson }: { lesson: Lesson }) {
         <div className="now-choices">
           {s.choices.map((c, i) => {
             let cls = "choice";
-            if (lesson.revealed && i === s.answer) cls += " good";
-            else if (i === lesson.picked && (lesson.wrong || (lesson.revealed && i !== s.answer))) cls += " bad";
+            if (lesson.revealed && i === s.answer) cls += " good answer-good";
+            else if (i === lesson.picked && (lesson.wrong || (lesson.revealed && i !== s.answer)))
+              cls += " bad answer-bad";
             return (
               <button
                 key={i}
                 className={cls}
                 disabled={lesson.revealed}
-                onClick={() => {
+                onClick={(e) => {
                   if (s.kind === "predict") feedback.tap();
-                  else if (i === s.answer) feedback.success();
-                  else feedback.error();
+                  else if (i === s.answer) {
+                    feedback.success();
+                    burstAt(e.currentTarget);
+                  } else feedback.error();
                   lesson.pickChoice(i);
                 }}
               >

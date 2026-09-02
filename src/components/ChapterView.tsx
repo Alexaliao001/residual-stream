@@ -1,4 +1,5 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { burstAt } from "./BurstLayer";
 import { LESSONS } from "../data/lessons";
 import { nextChapter, prevChapter } from "../data/curriculum";
 import { feedback } from "../lib/feedback";
@@ -6,6 +7,7 @@ import { pick, useLang } from "../lib/i18n";
 import { useLesson } from "../lib/lesson";
 import { hasPro, isFreeChapter } from "../lib/product";
 import { go } from "../lib/router";
+import { onSpotlight } from "../lib/spotlight";
 import type { Chapter, ProgressState } from "../types";
 import { LabHost } from "./LabHost";
 import { LessonRail } from "./LessonRail";
@@ -41,7 +43,10 @@ function ChapterLesson({
   const lesson = useLesson(
     steps,
     () => {
-      if (!wasDone.current) feedback.celebrate();
+      if (!wasDone.current) {
+        feedback.celebrate();
+        burstAt(benchRef.current, 34);
+      }
       onFinish(chapter.id, steps.length);
     },
     startAt,
@@ -51,6 +56,18 @@ function ChapterLesson({
   const mastered = saved?.completed;
   const waiting = lesson.step?.kind === "do" && !lesson.met;
   const nextLocked = Boolean(next && !isFreeChapter(next.id) && !hasPro());
+  const benchRef = useRef<HTMLElement>(null);
+  const [spotHit, setSpotHit] = useState(false);
+
+  useEffect(() => {
+    return onSpotlight(() => {
+      const el = benchRef.current;
+      if (!el) return;
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      setSpotHit(true);
+      window.setTimeout(() => setSpotHit(false), 1000);
+    });
+  }, []);
 
   useEffect(() => {
     if (!lesson.finished) onProgress(chapter.id, lesson.idx, lesson.total);
@@ -101,7 +118,7 @@ function ChapterLesson({
         </section>
       )}
 
-      <section className={`panel lab-panel${waiting ? " lab-live" : ""}`}>
+      <section ref={benchRef} className={`panel lab-panel${waiting ? " lab-live" : ""}${spotHit ? " cue-hit" : ""}`}>
         <div className="lab-label">
           {pick({ zh: "台面", en: "Bench" })}
           {waiting && <span>{pick({ zh: "照着上面做", en: "follow the task above" })}</span>}

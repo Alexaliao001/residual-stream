@@ -1,8 +1,9 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CHAPTERS } from "../data/curriculum";
 import { feedback } from "../lib/feedback";
 import { getLang, pick, setLang, useLang } from "../lib/i18n";
 import { isNativeApp } from "../lib/native";
+import { useRevealScope } from "../lib/reveal";
 import {
   IDENTITIES,
   hasPro,
@@ -36,6 +37,8 @@ export function Shell({
   const pro = hasPro();
   const preview = isStorePreview();
   const [navOpen, setNavOpen] = useState(false);
+  const mainRef = useRef<HTMLElement>(null);
+  useRevealScope(mainRef);
   const [narrow, setNarrow] = useState(() =>
     typeof window !== "undefined" ? window.matchMedia("(max-width: 960px)").matches : false,
   );
@@ -258,7 +261,7 @@ export function Shell({
           </button>
         )}
       </aside>
-      <main className="main">{children}</main>
+      <main className="main" ref={mainRef}>{children}</main>
     </div>
   );
 }

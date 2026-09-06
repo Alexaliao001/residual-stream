@@ -26,7 +26,7 @@ export function HeadsLab({ onEvent }: LabProps) {
           </button>
         ))}
         <span className="note">
-          {pick({ zh: "d_model=8 切成 2 头，每头 4 维。切换对比。", en: "d_model=8 split into 2 heads of 4 dims each. Toggle to compare." })}
+          {pick({ zh: "未训练的演示参数：d_model=8，2 头，每头 4 维。切换对比。", en: "Untrained demonstration parameters: d_model=8, 2 heads, 4 dims each. Toggle to compare." })}
         </span>
       </div>
       <Matrix data={headOuts[h]!.weights} rowLabels={tokens} colLabels={tokens} asProb />

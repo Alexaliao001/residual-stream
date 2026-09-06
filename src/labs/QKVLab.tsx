@@ -37,8 +37,8 @@ export function QKVLab({ onEvent }: LabProps) {
     <div>
       <p className="note">
         {pick({
-          zh: "句子固定为「我爱猫」。左列选谁提问（Q），右列选谁被匹配（K），读点积。V 不参与匹配，只等着被加权运走。",
-          en: "The sentence is fixed: 我爱猫 (“I love cat”). Left column picks who asks (Q), right picks who is matched (K), and you read the dot product. V never matches — it just waits to be carried away, weighted.",
+          zh: "使用未训练的演示权重，不代表真实语义。句子固定为「我爱猫」。左列选谁提问（Q），右列选谁被匹配（K），读点积。V 不参与匹配，只等着被加权运走。",
+          en: "These untrained demonstration weights do not represent learned semantics. The sentence is fixed: 我爱猫 (“I love cat”). Left column picks who asks (Q), right picks who is matched (K), and you read the dot product. V never matches — it just waits to be carried away, weighted.",
         })}
       </p>
       <div className="compare">

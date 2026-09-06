@@ -72,8 +72,8 @@ export const LESSONS: Record<string, LessonStep[]> = {
       kind: "read",
       id: "token-intro",
       body: b(
-        "模型看不见汉字或字母，只看见词表编号。实验台上的 BPE 玩具从纯字符出发，每一步合并语料里最常见的相邻对。",
-        "The model sees no characters or letters — only vocabulary ids. This BPE toy starts from raw characters and merges the most common adjacent pair each step.",
+        "模型接收的是词表编号。这个字符级玩具按一份手工规则逐步合并；真实 BPE 先从训练语料学习规则，再用学好的规则切分新输入。",
+        "The model receives vocabulary ids. This character-level toy applies hand-written merges. Real BPE first learns rules from a corpus, then applies them to new inputs.",
       ),
     },
     {
@@ -94,8 +94,8 @@ export const LESSONS: Record<string, LessonStep[]> = {
       event: "merges-set",
       match: (e) => (e.n as number) === 8,
       done: b(
-        "常见组合（est、low、开心）结成整块；生僻组合仍是零件。词表就是这么长出来的。",
-        "Common combos (est, low, 开心) fuse into chunks; rare ones stay as parts. This is how a vocabulary grows.",
+        "规则已全部应用。默认文本会变成 lowest / · / 不开 / 心：先合并「不开」后，后面的「开+心」规则就不再匹配。合并顺序很重要。",
+        "All rules are applied. The default text becomes lowest / · / 不开 / 心: after 不开 merges, the later 开+心 rule no longer matches. Merge order matters.",
       ),
     },
     {
@@ -132,8 +132,8 @@ export const LESSONS: Record<string, LessonStep[]> = {
         return pair.includes("猫") && pair.includes("狗");
       },
       done: b(
-        "cos ≈ 0.93：训练数据里它们出现的位置几乎可以互换，所以被推到了一起。",
-        "cos ≈ 0.93: in the training data they appear in nearly interchangeable positions, so they were pushed together.",
+        "cos ≈ 0.93：这张手工地图把猫和狗放得很近，用来演示方向相近。真实 embedding 的位置由训练学得，未必是这个数值。",
+        "cos ≈ 0.93: this hand-made map places cat and dog in similar directions. Real embeddings are learned; their cosine need not equal this value.",
       ),
     },
     {
@@ -144,8 +144,8 @@ export const LESSONS: Record<string, LessonStep[]> = {
       match: (e) => (e.cos as number) < 0,
       hint: b("试试语义不相干的两类，比如动物 vs 颜色。", "Try two unrelated categories, e.g. animals vs colors."),
       done: b(
-        "负相关不是「反义词」，只是训练把它们推向了不同方向——几何来自统计，不来自词典。",
-        "Negative correlation is not “antonym” — training simply pushed them apart. Geometry from statistics, not dictionaries.",
+        "负余弦只表示这两个向量方向相反，不等于反义词。本图的坐标是手工指定的。",
+        "Negative cosine means opposing vector directions, not antonyms. Coordinates in this map are hand-written.",
       ),
     },
     {
@@ -159,8 +159,8 @@ export const LESSONS: Record<string, LessonStep[]> = {
       ],
       answer: 1,
       why: b(
-        "没有人写规则。共现统计把可互换的词推近——这是整个 embedding 层唯一的「知识来源」。",
-        "Nobody wrote a rule. Co-occurrence statistics push interchangeable words together — the embedding layer’s only source of knowledge.",
+        "真实 embedding 通过训练目标更新，用法相近的 token 往往有相近表示；这里的手工地图只展示这种几何直觉。",
+        "Real embeddings are updated by a training objective; tokens with similar usage often have similar representations. This hand-made map illustrates that intuition.",
       ),
     },
     q("embed", "e1"),
@@ -172,49 +172,61 @@ export const LESSONS: Record<string, LessonStep[]> = {
       kind: "read",
       id: "loom-intro",
       body: b(
-        "注意力 = 每个 token 向前文「借信息」。上排是提问的 query，下排是被看的 key，线越粗借得越多。下方矩阵每行和为 1。",
-        "Attention = each token “borrowing information” from context. Top row are the asking queries, bottom row the watched keys; thicker thread means more borrowed. Each matrix row sums to 1.",
-      ),
-    },
-    {
-      kind: "do",
-      id: "loom-d1",
-      body: b("点「看猫」，观察最后一个字向谁借。", "Tap “look at 猫 (cat)” and watch who the last token borrows from."),
-      event: "query-set",
-      match: (e) => (e.index as number) === (e.total as number) - 1,
-      done: b(
-        "「猫」能看到全句——它排最后，前面全是历史。三根线的粗细就是它的借用比例。",
-        "「猫」 can see the whole sentence — it is last, everything before is history. The three thread widths are its borrowing shares.",
+        "先看一句「我爱猫」。上排是正在取信息的词，下排是信息来源。线越粗，取用比例越高；没有线就代表权重为 0。现在亲手检查：第一个词能不能看未来。",
+        "Start with “我爱猫” (“I love cat”). Top tokens request information; bottom tokens supply it. Thicker lines mean larger shares; no line means zero weight. Test whether the first token can see the future.",
       ),
     },
     {
       kind: "predict",
       id: "loom-guess",
-      body: b("矩阵第一行（第一个字「我」）的分布必然长什么样？", "What must the first row (the first token 「我」) look like?"),
+      body: b("默认的因果掩码开着时，第一个词能从哪里取信息？", "With the causal mask on, where can the first token take information from?"),
       choices: [
-        b("权重全部压在自己身上", "All weight on itself"),
-        b("均匀分给全句", "Spread evenly across the sentence"),
-        b("主要看最后一个字", "Mostly on the last token"),
+        b("所有词，包括右边的未来", "Every token, including the future on its right"),
+        b("只有自己", "Only itself"),
+        b("只能看最后一个词", "Only the final token"),
       ],
-      answer: 0,
+      answer: 1,
       why: b(
-        "它看不见任何后文（第 07 课拆这张面具），softmax 里只剩自己一个候选，于是恒为 1。",
-        "It cannot see anything after (chapter 07 takes that mask apart); softmax has only itself as a candidate, so it is always 1.",
+        "因果掩码把未来位置的权重设为 0。第一个位置没有过去，只剩自己，权重就是 1。",
+        "The causal mask gives future positions zero weight. The first position has no past, so only itself remains, with weight 1.",
       ),
     },
     {
       kind: "do",
-      id: "loom-d2",
-      body: b("把句子改成「今天天气好」（或任何别的话），看整张表当场重织。", "Change the sentence to 「今天天气好」 (or anything else) and watch the whole pattern re-weave live."),
-      event: "text-set",
-      match: (e) => (e.joined as string).length > 0 && e.joined !== "我爱猫",
+      id: "loom-unmask",
+      body: b("点「关掉：允许看未来」，观察第一行多出的连线和非零权重。", "Tap “Off: allow future tokens” and inspect the new lines and nonzero weights in the first row."),
+      event: "causal-set",
+      match: (e) => e.on === false,
       done: b(
-        "权重不是查表背出来的，是拿当前这句话的 Q·K 现场算出来的。",
-        "Weights are not memorized in a table — they are computed right now from this sentence’s Q·K.",
+        "现在未来也能向第一个位置传信息。若用完整答案做下一词训练，这会泄漏本该预测的内容。",
+        "Future tokens can now send information to the first position. In next-token training on a full answer, that leaks the content the model is supposed to predict.",
       ),
     },
+    {
+      kind: "do",
+      id: "loom-remask",
+      body: b("再点「因果掩码开」，看未来连线消失，第一行只剩自己的权重为 1。", "Turn the causal mask on again: future lines disappear and the first row assigns weight 1 only to itself."),
+      event: "causal-set",
+      match: (e) => e.on === true,
+      done: b(
+        "规则是「能看自己和过去，不能看未来」。你可以改句子、选别的行继续检查；权重来自演示参数，不代表真实语义。",
+        "The rule is: itself and the past are visible; the future is not. Try another sentence or row. The weights come from demonstration parameters, not learned semantics.",
+      ),
+    },
+    {
+      kind: "check",
+      id: "loom-transfer",
+      body: b("换成四个 token「你 / 很 / 爱 / 狗」。因果掩码开着，第二个 token「很」能看哪些位置？", "A new four-token sequence: “你 / 很 / 爱 / 狗”. With the causal mask on, which positions can the second token see?"),
+      choices: [
+        b("四个都能看", "All four"),
+        b("只有「你」", "Only the first token"),
+        b("「你」和「很」", "The first and second tokens"),
+        b("「爱」和「狗」", "The third and fourth tokens"),
+      ],
+      answer: 2,
+      why: b("第二行允许第 1、2 列，后两列权重为 0。换了句子，因果规则仍相同。", "Row 2 permits columns 1 and 2; later columns have zero weight. The causal rule stays the same for a new sentence."),
+    },
     q("loom", "l1"),
-    q("loom", "l2"),
   ],
 
   qkv: [
@@ -233,8 +245,8 @@ export const LESSONS: Record<string, LessonStep[]> = {
       event: "pair-set",
       match: (e) => e.qi === 1 && e.kj === 2,
       done: b(
-        "这个分数过完 softmax，就决定「爱」从「猫」那里搬多少 V。",
-        "After softmax, this score decides how much V 「爱」 borrows from 「猫」.",
+        "这里算的是尚未加掩码、尚未缩放的原始匹配分数。在因果 decoder 里，「猫」位于「爱」的未来，最终会被掩码禁止。",
+        "This is a raw match score, before scaling or masking. In a causal decoder, 猫 is in 爱’s future, so the mask will block this connection.",
       ),
     },
     {
@@ -245,8 +257,8 @@ export const LESSONS: Record<string, LessonStep[]> = {
       match: (e) => e.isMax === true,
       hint: b("3 个 Q × 3 个 K，逐个点。", "3 Qs × 3 Ks — tap through them."),
       done: b(
-        "找到了。注意：最高分只说明「最相关」，真正被搬走的内容仍然是 V，不是 K。",
-        "Found it. Note: the top score only says “most relevant”; what actually moves is still V, not K.",
+        "找到了。这组未训练参数只演示点积如何比较，不能据此判断词语语义。匹配用 Q/K，被加权的内容来自 V。",
+        "Found it. These untrained parameters demonstrate dot-product comparisons, not word meanings. Q/K determines matching; V supplies the weighted content.",
       ),
     },
     {
@@ -284,8 +296,8 @@ export const LESSONS: Record<string, LessonStep[]> = {
       event: "temp-set",
       match: (e) => (e.t as number) <= 0.25,
       done: b(
-        "低温 = 放大差距，赢家通吃。训练里这意味着梯度几乎全死。",
-        "Low temperature = amplified gaps, winner takes all. In training that means nearly dead gradients.",
+        "降低温度放大了分数差距，概率更集中。注意力中的 softmax 过度饱和时，其局部梯度会变小。",
+        "Lower temperature amplifies score gaps and concentrates probability. Saturated attention softmax can have very small local gradients.",
       ),
     },
     {
@@ -302,12 +314,12 @@ export const LESSONS: Record<string, LessonStep[]> = {
     {
       kind: "predict",
       id: "softmax-guess",
-      body: b("反过来，把 T 拉到最大 3.0，分布会趋向？", "In reverse, drag T up to 3.0 — the distribution tends toward?"),
-      choices: [b("更尖锐", "Sharper"), b("接近均匀", "Nearly uniform"), b("保持不变", "Unchanged")],
+      body: b("保持刚才的大 dₖ，把 T 从 0.2 调高到 3.0，分布相对刚才会怎样？", "Keep the large dₖ and raise T from 0.2 to 3.0. How does the distribution change relative to before?"),
+      choices: [b("更尖锐", "Sharper"), b("相对更平，但可能仍很尖锐", "Flatter than before, but possibly still sharp"), b("保持不变", "Unchanged")],
       answer: 1,
       why: b(
-        "高温抹平差距。生成时的 temperature 参数用的正是这一性质——低温保守，高温胡言。",
-        "High temperature erases gaps. The generation-time temperature parameter exploits exactly this — cool and conservative vs hot and hallucinating.",
+        "提高温度会相对抹平差距，但 dₖ=200、T=3 时最大项仍约 98.5%。接近均匀还需要温度相对于分数差距足够大；温度不是真实性的保证。",
+        "Raising temperature reduces gaps relatively, but at dₖ=200 and T=3 the largest probability is still about 98.5%. Near-uniformity requires temperature large enough relative to score gaps; temperature does not guarantee truth.",
       ),
     },
     q("softmax", "s1"),
@@ -408,8 +420,8 @@ export const LESSONS: Record<string, LessonStep[]> = {
       kind: "read",
       id: "rope-intro",
       body: b(
-        "不注入位置信息，注意力就是词袋：「猫吃鱼」和「鱼吃猫」几乎无法区分。RoPE 把 Q/K 的每对维度当作复平面，按位置 m 旋转。",
-        "Without positional information, attention is a bag of words: 「猫吃鱼」 vs 「鱼吃猫」 are nearly indistinguishable. RoPE treats pairs of Q/K dimensions as the complex plane and rotates by position m.",
+        "RoPE 用旋转把位置信息加入 Q/K 的匹配。这里用固定内容向量展示一对维度的旋转；因果掩码本身也提供顺序结构，不能把所有无 RoPE 模型都叫词袋。",
+        "RoPE adds position to Q/K matching through rotation. This demo rotates one pair of dimensions with content fixed. A causal mask also provides order structure, so not every model without RoPE is a bag of words.",
       ),
     },
     {
@@ -419,8 +431,8 @@ export const LESSONS: Record<string, LessonStep[]> = {
       event: "pos-set",
       match: (e) => (e.m as number) === 12,
       done: b(
-        "内容没变（长度不变），只有方向随位置走。位置是几何，不是新词。",
-        "Content unchanged (length intact); only direction moves with position. Position is geometry, not a new word.",
+        "原始内容向量固定，旋转保持向量长度。方向随位置变化；角度也会周期回绕。",
+        "The original content vector is fixed, and rotation preserves its norm. Direction changes with position, with angles wrapping periodically.",
       ),
     },
     {
@@ -430,14 +442,14 @@ export const LESSONS: Record<string, LessonStep[]> = {
       event: "pos-set",
       match: (e) => (e.m as number) === 0,
       done: b(
-        "位置 0 = 不转。任意两个位置的夹角差 = 相对距离，而点积恰好只吃这个差。",
-        "Position 0 = no rotation. The angle difference between any two positions = relative distance — and the dot product consumes exactly that difference.",
+        "位置 0 = 不转。对于固定的 Q/K 内容，位置 i 和 j 的旋转差由 i−j 决定；点积还依赖原始内容向量。",
+        "Position 0 means no rotation. For fixed Q/K content, the rotation difference depends on i−j; the dot product also depends on the original content vectors.",
       ),
     },
     {
       kind: "predict",
       id: "rope-guess",
-      body: b("RoPE 之后，Q·K 的分数主要依赖什么？", "After RoPE, Q·K scores mainly depend on?"),
+      body: b("固定 Q/K 内容向量时，RoPE 点积中的位置因素依赖什么？", "With Q/K content vectors fixed, what does the positional factor in a RoPE dot product depend on?"),
       choices: [
         b("绝对位置编号", "Absolute position numbers"),
         b("相对距离 i − j", "Relative distance i − j"),
@@ -445,8 +457,8 @@ export const LESSONS: Record<string, LessonStep[]> = {
       ],
       answer: 1,
       why: b(
-        "Q 转 i·θ，K 转 j·θ，内积只剩 (i−j)·θ。这就是它长上下文外推比绝对位置好做的原因。",
-        "Q rotates by i·θ, K by j·θ; the inner product keeps only (i−j)·θ. That is why long-context extrapolation is easier than with absolute positions.",
+        "Q 转 i·θ，K 转 j·θ，位置因素合成相对旋转 (i−j)·θ。长上下文表现还取决于训练和位置扩展方案，不能仅靠 RoPE 保证。",
+        "Q rotates by i·θ and K by j·θ, giving a relative positional rotation (i−j)·θ. Long-context performance also depends on training and extension methods; RoPE alone does not guarantee it.",
       ),
     },
     q("rope", "r1"),
@@ -500,8 +512,8 @@ export const LESSONS: Record<string, LessonStep[]> = {
       ],
       answer: 0,
       why: b(
-        "没有这条高速公路，每层都必须完美转述前一层的一切。深度一大，信号和梯度都会消散。",
-        "Without the highway, every layer must perfectly restate everything from before. Depth makes both signal and gradients evaporate.",
+        "没有这条高速公路，每层都必须完美转述前一层的一切。深度增加时，信号和梯度更难传递，训练通常更困难。",
+        "Without the highway, every layer must perfectly restate everything from before. As depth increases, signals and gradients become harder to propagate and training often becomes more difficult.",
       ),
     },
     q("block", "b1"),
@@ -535,8 +547,8 @@ export const LESSONS: Record<string, LessonStep[]> = {
       event: "sampled",
       match: (e) => (e.t as number) <= 0.3,
       done: b(
-        "低温下几乎总选最高的柱子——这就是「贪心」。T 只作用在最后的词表分布上，不改注意力。",
-        "At low temperature it nearly always picks the tallest bar — that is “greedy”. T only acts on the final vocabulary distribution, never on attention.",
+        "低温让概率更集中，但这里仍在随机采样；严格贪心是直接取最大项。T 只作用在最后的词表分布上，不改注意力。",
+        "Low temperature concentrates probability, but this is still random sampling. Strict greedy decoding takes the largest item directly. T affects only the final vocabulary distribution, not attention.",
       ),
     },
     {
@@ -550,8 +562,8 @@ export const LESSONS: Record<string, LessonStep[]> = {
       ],
       answer: 0,
       why: b(
-        "KV cache ≈ 层数 × 头数 × 序列长 × dₖ × 2，随历史线性膨胀。长上下文的显存瓶颈几乎都在这。",
-        "KV cache ≈ layers × heads × sequence × dₖ × 2, growing linearly with history. Nearly the whole long-context memory bottleneck is here.",
+        "KV cache 字节数 ≈ batch × 层数 × KV 头数 × 序列长 × d_head × 2 × 每元素字节数。它随历史线性增长；GQA 减少的是 KV 头数。",
+        "KV cache bytes ≈ batch × layers × KV heads × sequence × d_head × 2 × bytes per element. It grows linearly with history; GQA reduces the KV-head count.",
       ),
     },
     q("generate", "g1"),
@@ -563,8 +575,8 @@ export const LESSONS: Record<string, LessonStep[]> = {
       kind: "read",
       id: "train-intro",
       body: b(
-        "同一套 Transformer，三种数据配方：预训练学世界，SFT 学听话，对齐学分寸。实验台上点开三个阶段，看各自真正改的是什么。",
-        "One Transformer, three data recipes: pretraining learns the world, SFT learns obedience, alignment learns judgment. Open the three stages on the bench and see what each truly changes.",
+        "同一套 Transformer 可以经过预训练、SFT 和偏好/结果奖励训练。这里是阶段说明卡，没有真正更新权重；比较它们的数据和目标。",
+        "One Transformer can undergo pretraining, SFT, and preference or outcome-reward training. These are explanatory cards, not live weight updates; compare their data and objectives.",
       ),
     },
     {
@@ -581,12 +593,12 @@ export const LESSONS: Record<string, LessonStep[]> = {
     {
       kind: "do",
       id: "train-d2",
-      body: b("再点开「对齐」阶段。", "Now open the “Alignment” stage."),
+      body: b("再点开「偏好 / 奖励」阶段。", "Now open the “Preference / reward” stage."),
       event: "phase-viewed",
       match: (e) => e.id === "rl",
       done: b(
-        "这一步才真正改目标：在好回答和坏回答之间拉开差距，而不是再学一遍语言。",
-        "This step truly changes the objective: widen the gap between good and bad answers, rather than relearn the language.",
+        "目标可以变成偏好或结果奖励。它能调整表达与行为，也可通过可验证奖励改善数学、代码等求解能力。",
+        "The objective can become preference or outcome reward. This can shape expression and behavior, and verifiable rewards can improve mathematical or coding problem-solving.",
       ),
     },
     {
@@ -639,8 +651,8 @@ export const LESSONS: Record<string, LessonStep[]> = {
       event: "dims-set",
       match: (e) => (e.vocab as number) >= 150000,
       done: b(
-        "多语言模型词表大，光 embedding 一项就能吃掉 1B+ 参数。Qwen 的词表就在这个量级。",
-        "Multilingual models have big vocabularies; embeddings alone can eat 1B+ parameters. Qwen’s vocabulary is in this range.",
+        "词表项随 |V| × d 增长。比如 150k × 4096 约为 0.61B；达到多大取决于宽度。若输出头未绑定，还要额外计入另一份矩阵。",
+        "The vocabulary term scales as |V| × d. For example, 150k × 4096 is about 0.61B; its size depends on width. An untied output head adds another matrix.",
       ),
     },
     {

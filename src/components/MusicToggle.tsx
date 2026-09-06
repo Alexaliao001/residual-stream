@@ -13,17 +13,21 @@ function src(): string {
 function fade(el: HTMLAudioElement, to: number, ms: number) {
   const from = el.volume;
   const t0 = performance.now();
+  let frame = 0;
   const tick = (now: number) => {
-    const u = Math.min(1, (now - t0) / ms);
-    el.volume = from + (to - from) * u;
-    if (u < 1) requestAnimationFrame(tick);
+    const u = Math.max(0, Math.min(1, (now - t0) / ms));
+    el.volume = Math.max(0, Math.min(1, from + (to - from) * u));
+    if (u < 1) frame = requestAnimationFrame(tick);
   };
-  requestAnimationFrame(tick);
+  frame = requestAnimationFrame(tick);
+  return () => cancelAnimationFrame(frame);
 }
 
 export function MusicToggle() {
   useLang();
   const audioRef = useRef<HTMLAudioElement>(null);
+  const cancelFadeRef = useRef<(() => void) | null>(null);
+  const playRequestRef = useRef(0);
   const [wanted, setWanted] = useState(() => {
     try {
       return localStorage.getItem(KEY) !== "off";
@@ -32,42 +36,57 @@ export function MusicToggle() {
     }
   });
   const [playing, setPlaying] = useState(false);
+  const wantedRef = useRef(wanted);
 
   const tryPlay = useCallback(async () => {
     const el = audioRef.current;
-    if (!el || !wanted) return;
+    if (!el || !wantedRef.current) return;
+    const request = ++playRequestRef.current;
     try {
       if (el.paused) el.volume = 0;
       await el.play();
-      fade(el, VOL, 1200);
+      if (!wantedRef.current) { el.pause(); return; }
+      if (request !== playRequestRef.current) return;
+      cancelFadeRef.current?.();
+      cancelFadeRef.current = fade(el, VOL, 1200);
       setPlaying(true);
     } catch {
-      setPlaying(false);
+      if (request === playRequestRef.current) setPlaying(false);
     }
-  }, [wanted]);
+  }, []);
 
   useEffect(() => {
     const el = audioRef.current;
     if (!el) return;
+    wantedRef.current = wanted;
+    cancelFadeRef.current?.();
+    ++playRequestRef.current;
     if (!wanted) {
-      fade(el, 0, 350);
+      cancelFadeRef.current = fade(el, 0, 350);
       const id = window.setTimeout(() => {
         el.pause();
         setPlaying(false);
       }, 360);
-      return () => window.clearTimeout(id);
+      return () => {
+        window.clearTimeout(id);
+        cancelFadeRef.current?.();
+      };
     }
     void tryPlay();
-    if (playing) return;
     const kick = () => {
-      void tryPlay();
+      if (el.paused) void tryPlay();
     };
     window.addEventListener("pointerdown", kick);
-    return () => window.removeEventListener("pointerdown", kick);
-  }, [wanted, tryPlay, playing]);
+    return () => {
+      window.removeEventListener("pointerdown", kick);
+      ++playRequestRef.current;
+      cancelFadeRef.current?.();
+    };
+  }, [wanted, tryPlay]);
 
   function toggle() {
     const next = !wanted;
+    wantedRef.current = next;
     feedback.tap();
     setWanted(next);
     try {

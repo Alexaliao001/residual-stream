@@ -41,17 +41,12 @@ export const IDENTITIES: {
   },
 ];
 
-/** First three layers are the gift. Attention is the door. */
-export const FREE_CHAPTERS = ["predict", "token", "embed"] as const;
+/** The first four layers include a complete attention experiment. */
+export const FREE_CHAPTERS = ["predict", "token", "embed", "loom"] as const;
 
-export const PRICE = {
-  usd: "$17.99",
-  cny: "¥98",
-  sku: "unlock.lifetime",
-};
-
-export const APP_STORE_URL = "https://apps.apple.com/app/residual-stream";
-export const SUPPORT_EMAIL = "hello@residual-stream.app";
+export const APP_STORE_URL = "https://apps.apple.com/app/id6807924553";
+export const APP_WEB_URL = "https://alexaliao001.github.io/residual-stream/";
+export const APP_STORE_RELEASED = false;
 
 export function isFreeChapter(id: string): boolean {
   return (FREE_CHAPTERS as readonly string[]).includes(id);
@@ -75,14 +70,14 @@ function notifyEntitlement(): void {
 
 export function hasPro(): boolean {
   try {
-    const shot = document.documentElement.dataset.shot;
-    if (shot === "paywall") return false;
-    if (shot === "loom") return true;
-    if (localStorage.getItem(PREVIEW_KEY) === "1") return false;
-    if (localStorage.getItem(ENT_KEY) === "pro") return true;
-    if (isNativeApp()) return false;
-    const host = location.hostname;
-    if (host === "localhost" || host === "127.0.0.1") return true;
+    if (isPreviewBuild()) {
+      const shot = document.documentElement.dataset.shot;
+      if (shot === "paywall") return false;
+      if (["loom", "block", "modern"].includes(shot ?? "")) return true;
+      if (localStorage.getItem(PREVIEW_KEY) === "1") return false;
+    }
+    if (isNativeApp()) return localStorage.getItem(ENT_KEY) === "pro";
+    return isLocalTestApp();
   } catch {
     /* private mode */
   }
@@ -90,18 +85,29 @@ export function hasPro(): boolean {
 }
 
 export function unlockPro(): void {
-  localStorage.setItem(ENT_KEY, "pro");
-  localStorage.removeItem(PREVIEW_KEY);
+  setProEntitlement(true);
+}
+
+/** Call with false only after a successful, verified StoreKit check. */
+export function setProEntitlement(owned: boolean): void {
+  if (owned) {
+    localStorage.setItem(ENT_KEY, "pro");
+    localStorage.removeItem(PREVIEW_KEY);
+  } else {
+    localStorage.removeItem(ENT_KEY);
+  }
   notifyEntitlement();
 }
 
 export function setStorePreview(on: boolean): void {
+  if (!isPreviewBuild()) return;
   if (on) localStorage.setItem(PREVIEW_KEY, "1");
   else localStorage.removeItem(PREVIEW_KEY);
   notifyEntitlement();
 }
 
 export function isStorePreview(): boolean {
+  if (!isPreviewBuild()) return false;
   try {
     return localStorage.getItem(PREVIEW_KEY) === "1";
   } catch {
@@ -111,6 +117,7 @@ export function isStorePreview(): boolean {
 
 /** `?store-preview=1` pretends the App Store has not unlocked yet. */
 export function bootEntitlementFromUrl(): void {
+  if (!isPreviewBuild()) return;
   try {
     const q = new URLSearchParams(location.search);
     if (q.get("store-preview") === "1") setStorePreview(true);
@@ -129,16 +136,27 @@ export function isLocalHost(): boolean {
   }
 }
 
+export function isPreviewBuild(): boolean {
+  try {
+    return import.meta.env.DEV || import.meta.env.MODE === "screenshots";
+  } catch {
+    return false;
+  }
+}
+
+export function isLocalTestApp(): boolean {
+  try {
+    return import.meta.env.DEV && isLocalHost() && !isNativeApp();
+  } catch {
+    return false;
+  }
+}
+
 export type PurchaseSurface = "native" | "local" | "store-link";
 
 export function purchaseSurface(): PurchaseSurface {
-  try {
-    if (document.documentElement.classList.contains("shot")) return "native";
-  } catch {
-    /* ignore */
-  }
   if (isNativeApp()) return "native";
-  if (isLocalHost()) return "local";
+  if (isLocalTestApp()) return "local";
   return "store-link";
 }
 

@@ -1,25 +1,13 @@
 /**
  * 全工作流原子测试：驱动 13 章课程的每个状态（看一眼/动手/先猜/过关）、
  * 毕业考、付费墙、持久化、身份守卫、分享卡、语言、音乐、设置清除。
- * 运行：node scripts/flow-check.mjs
+ * 运行：npm run test:flow（另开终端启动 npm run dev）
  */
-import { fileURLToPath, pathToFileURL } from "url";
-import { dirname, join } from "path";
+import puppeteer from "puppeteer-core";
+import { EXAM } from "../src/data/exam.ts";
 
-const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-
-async function loadPuppeteer() {
-  try {
-    return await import("puppeteer-core");
-  } catch {
-    const fallback = "/tmp/rs-shot-npm/node_modules/puppeteer-core/lib/esm/puppeteer/puppeteer-core.js";
-    return await import(pathToFileURL(fallback).href);
-  }
-}
-
-const puppeteer = await loadPuppeteer();
-const chrome = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
-const BASE = "http://127.0.0.1:5173";
+const chrome = process.env.CHROME_PATH ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+const BASE = process.env.TEST_BASE_URL ?? "http://127.0.0.1:5173";
 let failures = 0;
 
 function check(name, ok, extra = "") {
@@ -156,8 +144,8 @@ function makeActions(page) {
       () => clickChipByText(page, "猫"),
     ],
     loom: [
-      () => clickChipByText(page, "看「猫」"),
-      () => setTextInput(page, ".lab-toolbar input", "今天天气好"),
+      () => clickChipByText(page, "关掉：允许看未来"),
+      () => clickChipByText(page, "因果掩码开"),
     ],
     qkv: [
       () => qkvAction(1, 2),
@@ -187,7 +175,7 @@ function makeActions(page) {
         await clickChipByText(page, "生成下一个");
       },
     ],
-    train: [() => clickChipByText(page, "SFT"), () => clickChipByText(page, "对齐")],
+    train: [() => clickChipByText(page, "SFT"), () => clickChipByText(page, "偏好 / 奖励")],
     modern: [
       async () => {
         await setRangeByLabel(page, "d ", 4096);
@@ -319,9 +307,11 @@ async function runChapter(page, id, hooks = {}, ACTIONS = makeActions(page)) {
     });
     check("loom heatmap rows are visible after reveal", op === "1", `opacity=${op}`);
   }
-  // share sheet appears and can be dismissed
+  // Completing a lesson should not interrupt it with an unsolicited share sheet.
+  check(`chapter ${id} does not auto-open sharing`, !(await page.$(".sheet-back")));
+  await page.evaluate(() => [...document.querySelectorAll(".banner button")].find((b) => b.textContent.includes("分享这一课"))?.click());
   const sheet = await page.evaluate(() => Boolean(document.querySelector(".sheet-back")));
-  check(`chapter ${id} shows share sheet`, sheet);
+  check(`chapter ${id} has an explicit share action`, sheet);
   if (sheet) {
     await page.evaluate(() => {
       const btn = [...document.querySelectorAll(".sheet .btn")].find((b) => !b.classList.contains("gold"));
@@ -338,18 +328,18 @@ try {
   // ===== A. fresh identity funnel =====
   const page = await freshPage();
   await page.reload({ waitUntil: "networkidle0" });
-  await page.waitForSelector(".id-card", { timeout: 10000 });
+  await page.waitForSelector('[data-testid="onboarding-attention"]', { timeout: 10000 });
 
-  // identity guard: visiting a chapter without identity redirects to onboarding
+  // A direct lesson link must be usable without an identity questionnaire.
   await page.evaluate(() => (location.hash = "#/chapter/token"));
   await sleep(400);
-  const gateKicker = await page.evaluate(() => document.querySelector(".gate .kicker")?.textContent ?? "");
-  check("no-identity deep link redirects to onboarding", gateKicker.includes("先认自己"), `kicker=${gateKicker}`);
+  await page.waitForSelector(".lesson", { timeout: 10000 });
+  check("direct free lesson opens without choosing an identity", await page.$eval(".chapter-head h1", (h) => h.textContent.includes("切词")));
 
   await page.evaluate(() => (location.hash = "#/onboarding"));
   await sleep(300);
   // reveal system: data-reveal elements become .in
-  await page.click(".id-card");
+  await page.click('[data-testid="onboarding-attention"]');
   await page.waitForSelector(".lesson", { timeout: 10000 });
   await sleep(900);
   const revealedHome = await page.evaluate(() => {
@@ -385,7 +375,18 @@ try {
   await sleep(300);
   const pressed = await page.evaluate(() => document.querySelectorAll(".quiz h3 ~ div")[0]?.querySelector(".choice[aria-pressed='true']") !== null);
   check("exam pick marks aria-pressed", pressed);
-  const answers = [1, 1, 1, 1, 1, 2, 1, 1, 1, 1];
+  const answers = EXAM.map((q) => q.answer);
+  // Submit a genuinely incorrect first attempt, then verify that a later perfect
+  // practice run cannot overwrite the original assessment result.
+  for (let i = 0; i < EXAM.length; i++) {
+    await page.evaluate(({ q, a }) => {
+      document.querySelectorAll(".quiz h3 ~ div")[q]?.querySelectorAll(".choice")[a]?.click();
+    }, { q: i, a: (EXAM[i].answer + 1) % EXAM[i].choices.length });
+  }
+  await page.click(".quiz .btn.gold");
+  await page.waitForSelector(".quiz .stat");
+  check("first assessment records incorrect attempt", (await page.$eval(".quiz .stat", (e) => e.textContent)) === "0/10");
+  await page.click(".quiz .btn.ghost");
   for (let i = 0; i < 10; i++) {
     await page.evaluate(
       ({ q, a }) => {
@@ -407,9 +408,16 @@ try {
   check("exam all-correct marks 10 good cells", goodCount === 10, `good=${goodCount}`);
   const examSaved = await page.evaluate(() => JSON.parse(localStorage.getItem("residual-stream-lab/v3") ?? "{}").chapters?.exam?.completed);
   check("exam completion persisted", examSaved === true);
+  const firstAttempt = await page.evaluate(() => JSON.parse(localStorage.getItem("residual-stream-lab/v3") ?? "{}").examFirstAttempt);
+  check("practice does not overwrite first assessment", firstAttempt?.correct === 0 && firstAttempt?.total === 10 && !Number.isNaN(Date.parse(firstAttempt?.at)));
 
   // ===== E. persistence across reload =====
   await page.reload({ waitUntil: "networkidle0" });
+  await page.waitForSelector(".quiz");
+  const restoredFirstAttempt = await page.evaluate(() =>
+    [...document.querySelectorAll("p.note")].some((p) => p.textContent.includes("首次提交：0/10")),
+  );
+  check("first assessment survives reload and appears in the quiz", restoredFirstAttempt);
   await page.evaluate(() => (location.hash = "#/"));
   await page.waitForSelector(".home", { timeout: 10000 });
   await sleep(1100);
@@ -430,7 +438,7 @@ try {
     const p = JSON.parse(raw);
     return { identity: p.identity ?? null, chapters: p.chapters ?? {} };
   });
-  const backToGate = await page.evaluate(() => Boolean(document.querySelector(".id-card")));
+  const backToGate = await page.evaluate(() => Boolean(document.querySelector('[data-testid="onboarding-attention"]')));
   check(
     "wipe resets identity and chapters",
     wipedState.identity === null && Object.keys(wipedState.chapters).length === 0,
@@ -442,23 +450,31 @@ try {
   // ===== G. paywall funnel → local unlock → continueAfterUnlock =====
   const page2 = await freshPage();
   await page2.reload({ waitUntil: "networkidle0" });
-  await page2.waitForSelector(".id-card", { timeout: 10000 });
-  await page2.click(".id-card");
+  await page2.waitForSelector('[data-testid="onboarding-attention"]', { timeout: 10000 });
+  await page2.click('[data-testid="onboarding-attention"]');
   await page2.waitForSelector(".lesson", { timeout: 10000 });
   await page2.evaluate(() => localStorage.setItem("residual-stream-lab/store-preview", "1"));
-  await page2.evaluate(() => (location.hash = "#/chapter/loom"));
+  await page2.evaluate(() => (location.hash = "#/chapter/heads"));
   await page2.waitForSelector(".gate", { timeout: 10000 });
   const paywallH1 = await page2.$eval(".gate h1", (el) => el.textContent);
-  check("store preview shows paywall for loom", paywallH1.includes("注意力还锁着"), `h1=${paywallH1}`);
+  check("store preview shows paywall for heads", paywallH1.includes("完整的生成过程"), `h1=${paywallH1}`);
   await page2.evaluate(() => {
     const btn = document.querySelector(".gate .btn.gold");
     btn?.click();
   });
   await page2.waitForSelector(".lesson", { timeout: 10000 });
   const unlockedTitle = await page2.$eval(".chapter-head h1", (el) => el.textContent);
-  check("local purchase unlocks and continues to intended layer", unlockedTitle.includes("对视"), `h1=${unlockedTitle}`);
+  check("local purchase unlocks and continues to intended layer", unlockedTitle.includes("多头"), `h1=${unlockedTitle}`);
   const ent = await page2.evaluate(() => localStorage.getItem("residual-stream-lab/entitlement"));
   check("entitlement persisted", ent === "pro");
+  await page2.evaluate(() => {
+    localStorage.setItem("residual-stream-lab/store-preview", "1");
+    location.hash = "#/exam";
+  });
+  await page2.waitForSelector(".gate .btn.gold");
+  await page2.click(".gate .btn.gold");
+  await page2.waitForSelector(".quiz");
+  check("direct exam resumes to exam after local unlock", true);
 
   // music toggle: three clicks must flip the persisted state each time
   await page2.evaluate(() => (location.hash = "#/"));
@@ -484,16 +500,16 @@ try {
   // ===== H. EN locale full chapter =====
   const page3 = await freshPage("en");
   await page3.reload({ waitUntil: "networkidle0" });
-  await page3.waitForSelector(".id-card", { timeout: 10000 });
-  await page3.click(".id-card");
+  await page3.waitForSelector('[data-testid="onboarding-attention"]', { timeout: 10000 });
+  await page3.click('[data-testid="onboarding-attention"]');
   await page3.waitForSelector(".lesson", { timeout: 10000 });
   // read step in EN
   await advanceAndWait(page3);
   await sleep(300);
   const kind = await currentStepKind(page3);
-  check("EN lesson reaches do step", kind === "do", `kind=${kind}`);
-  const waitLabel = await page3.evaluate(() => document.querySelector(".wait-pill")?.textContent ?? "");
-  check("EN wait pill renders", waitLabel.toLowerCase().includes("waiting"), `label=${waitLabel}`);
+  check("EN attention starts with a prediction", kind === "predict", `kind=${kind}`);
+  const enPrompt = await page3.$eval(".step-body", (e) => e.textContent);
+  check("EN attention asks about causal mask", enPrompt.includes("causal mask"), `prompt=${enPrompt}`);
   await page3.close();
 
   console.log(failures === 0 ? "\nFLOW OK" : `\nFLOW FAILURES: ${failures}`);

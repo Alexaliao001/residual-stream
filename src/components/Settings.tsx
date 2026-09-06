@@ -1,4 +1,4 @@
-import { APP_STORE_URL, SUPPORT_EMAIL } from "../lib/product";
+import { APP_STORE_RELEASED, APP_STORE_URL, APP_WEB_URL } from "../lib/product";
 import { restoreLifetime } from "../lib/iap";
 import { pick, useLang } from "../lib/i18n";
 import { isNativeApp } from "../lib/native";
@@ -64,12 +64,12 @@ export function Settings({
         <button className="set-row" onClick={() => go({ name: "terms" })}>
           {pick({ zh: "使用条款", en: "Terms of use" })}
         </button>
-        <a className="set-row" href={`mailto:${SUPPORT_EMAIL}`}>
-          {pick({ zh: `写信 · ${SUPPORT_EMAIL}`, en: `Email · ${SUPPORT_EMAIL}` })}
+        <a className="set-row" href={`${APP_WEB_URL}support.html`} target="_blank" rel="noreferrer">
+          {pick({ zh: "帮助与反馈", en: "Help and feedback" })}
         </a>
-        <a className="set-row" href={APP_STORE_URL} target="_blank" rel="noreferrer">
+        {APP_STORE_RELEASED && <a className="set-row" href={APP_STORE_URL} target="_blank" rel="noreferrer">
           {pick({ zh: "App Store 页", en: "App Store page" })}
-        </a>
+        </a>}
         <button className="set-row danger" onClick={wipe}>
           {pick({ zh: "清除本机进度", en: "Erase local progress" })}
         </button>
@@ -91,7 +91,7 @@ export function Privacy() {
     <div className="legal">
       <p className="kicker">{pick({ zh: "法律", en: "Legal" })}</p>
       <h1>{pick({ zh: "隐私政策", en: "Privacy Policy" })}</h1>
-      <p>{pick({ zh: "更新日期：2026-08-28", en: "Updated: 2026-08-28" })}</p>
+      <p>{pick({ zh: "更新日期：2026-09-07", en: "Updated: 2026-09-07" })}</p>
       <p>
         {pick({
           zh: "「残差流」在设备上运行。当前版本不创建账户，也不向我们的服务器上传学习进度。",
@@ -102,14 +102,14 @@ export function Privacy() {
       <ul>
         <li>
           {pick({
-            zh: "学习进度、身份选择、音乐开关：只存在本机。",
-            en: "Learning progress, identity choice, music toggle: stored on this device only.",
+            zh: "学习进度、首次测验结果、已有身份选择、音乐开关：只存在本机。",
+            en: "Learning progress, first assessment result, any saved identity choice, and music preference stay on this device.",
           })}
         </li>
         <li>
           {pick({
-            zh: "内购由 Apple 处理。我们只保存「已解锁」以便恢复购买。",
-            en: "Purchases are handled by Apple. We only store “unlocked” so you can restore.",
+            zh: "内购由 Apple 处理。本机缓存解锁状态，并通过 Apple 查询和恢复有效购买。",
+            en: "Apple handles purchases. We cache unlock status on the device and use Apple to check and restore valid purchases.",
           })}
         </li>
         <li>
@@ -128,7 +128,7 @@ export function Privacy() {
       </p>
       <h2>{pick({ zh: "联系", en: "Contact" })}</h2>
       <p>
-        <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>
+        <a href={`${APP_WEB_URL}support.html`}>{pick({ zh: "帮助与反馈", en: "Help and feedback" })}</a>
       </p>
     </div>
   );
@@ -142,8 +142,8 @@ export function Terms() {
       <h1>{pick({ zh: "使用条款", en: "Terms of Use" })}</h1>
       <p>
         {pick({
-          zh: "终身解锁是非消耗型内购，一次买断其余课程层与毕业考。退款按 Apple 的标准政策，我们无法在 App 内另行办理。",
-          en: "The lifetime unlock is a non-consumable in-app purchase, buying the remaining course layers and final exam once. Refunds follow Apple’s standard policy; we cannot process them inside the app.",
+          zh: "终身解锁是非消耗型内购，一次买断其余九节课与练习测验。退款按 Apple 的标准政策，我们无法在 App 内另行办理。",
+          en: "The lifetime unlock is a non-consumable in-app purchase, buying the remaining nine lessons and practice assessment once. Refunds follow Apple’s standard policy; we cannot process them inside the app.",
         })}
       </p>
       <p>
@@ -154,8 +154,8 @@ export function Terms() {
       </p>
       <p>
         {pick({
-          zh: "付费内容仅通过 Apple 内购销售。若你在网页里看到付费墙，请到 App Store 完成购买。",
-          en: "Paid content sells only through Apple in-app purchase. If you hit the paywall on the web, please complete the purchase on the App Store.",
+          zh: "前四节课免费。付费课程通过 iPhone App 内的 Apple 内购解锁；网页不提供购买。",
+          en: "The first four lessons are free. Paid lessons unlock through Apple in-app purchase inside the iPhone app; the web does not sell purchases.",
         })}
       </p>
     </div>

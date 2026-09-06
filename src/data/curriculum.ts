@@ -6,7 +6,7 @@ export const CHAPTERS: Chapter[] = [
     id: "predict",
     index: 1,
     title: b("预言机", "The Predictor"),
-    kicker: b("LLM 只做一件事", "An LLM does one thing"),
+    kicker: b("生成从下一 token 开始", "Generation starts with the next token"),
     durationMin: 8,
     mapSlot: "unembed",
     lab: "predict",
@@ -15,21 +15,21 @@ export const CHAPTERS: Chapter[] = [
       b("把「聊天」还原成「逐词续写」", "Reduce “chat” back to “token-by-token continuation”"),
     ],
     hook: b(
-      "ChatGPT 看起来像在思考。拆开以后，它每一瞬间只做一件更窄的事：已经有的词后面，下一个词是什么。",
-      "ChatGPT looks like it thinks. Open it up and at each instant it does one much narrower thing: given the words so far, what comes next.",
+      "先看自回归语言模型的输出接口：根据已有上下文，计算下一个 token 的分布。复杂能力如何形成，还取决于网络计算、训练和推理过程。",
+      "Start with an autoregressive language model’s output interface: a next-token distribution conditioned on context. Its capabilities also depend on network computation, training, and inference.",
     ),
     essence: [
       b(
-        "大语言模型是一个条件概率机器：P(下一个 token | 已经出现的 token)。",
-        "An LLM is a conditional-probability machine: P(next token | tokens so far).",
+        "本课的自回归 decoder 计算 P(下一个 token | 已经出现的 token)。",
+        "The autoregressive decoder in this course computes P(next token | tokens so far).",
       ),
       b(
-        "所谓回答、推理、写代码，都是这条链重复采样的副作用，不是另一种运算。",
-        "Answers, reasoning, code — all side effects of repeating this one step, not a different operation.",
+        "回答、推理过程和代码都可以逐 token 生成；这个输出形式不能说明模型只是模仿表面文字，也不保证推导正确。",
+        "Answers, reasoning traces, and code can all be generated token by token. This output format neither means mere surface imitation nor guarantees correct reasoning.",
       ),
       b(
-        "训练目标几乎总是：让正确答案的下一个 token 概率变高。",
-        "Training almost always means: raise the probability of the correct next token.",
+        "预训练通常提高语料中下一 token 的概率；后训练也可用偏好或可验证结果作为奖励。",
+        "Pretraining usually raises the probability of observed next tokens; post-training may also use preferences or verifiable outcomes as rewards.",
       ),
     ],
     model: [
@@ -61,23 +61,23 @@ export const CHAPTERS: Chapter[] = [
         ],
         answer: 1,
         why: b(
-          "前向只产生当前位置的下一 token 分布。完整答案是多次采样拼出来的。",
-          "One forward pass produces only the next-token distribution. Full answers are stitched from many samples.",
+          "一次前向可产生各输入位置的 logits；自回归生成通常使用最后位置，再采样并继续。",
+          "A forward pass can produce logits at every input position. Autoregressive generation usually uses the last position, then samples and continues.",
         ),
       },
       {
         id: "p2",
-        prompt: b("为什么「先想再写」的错觉会出现？", "Why does the “think first, then write” illusion happen?"),
+        prompt: b("模型生成的中间推导，如何影响接下来的生成？", "How can generated intermediate reasoning affect later generation?"),
         choices: [
-          b("模型内部真的有一条隐藏的思维磁带", "The model really runs a hidden thought tape"),
-          b("训练数据里充满了逐步写出的文本，续写会模仿这种表面形态", "Training text is full of step-by-step writing, and continuation imitates its surface form"),
+          b("中间推导生成后会自动消失", "Intermediate reasoning automatically disappears after generation"),
+          b("它作为上下文影响后续 token 的分布，但不保证每一步正确", "It becomes context for later token distributions, without guaranteeing that every step is correct"),
           b("注意力层会先开会表决再发言", "Attention layers vote before answering"),
           b("softmax 本身就是推理引擎", "Softmax itself is a reasoning engine"),
         ],
         answer: 1,
         why: b(
-          "模型拟合的是文本统计。数据里有「逐步推导」的写法，它就会续写出那种写法。",
-          "The model fits text statistics. Where data shows derivation, it continues in that style.",
+          "生成的中间步骤进入上下文，可以帮助后续求解。有效推理可由训练和结果奖励增强；流畅的步骤本身不是正确性的证明。",
+          "Intermediate steps enter context and can help solve a problem. Training and outcome rewards can improve reasoning; fluent steps alone do not prove correctness.",
         ),
       },
     ],
@@ -101,8 +101,8 @@ export const CHAPTERS: Chapter[] = [
     essence: [
       b("Tokenizer 把字符串切成 token，再查表变成 id。", "A tokenizer splits text into tokens, then looks up each one’s id."),
       b(
-        "BPE / SentencePiece 从字符开始，反复合并最常见的相邻对。常见词是整块，罕见词被拆开。",
-        "BPE / SentencePiece start from characters and repeatedly merge the most common adjacent pair. Common words stay whole; rare ones get split.",
+        "BPE 训练反复合并语料中最常见的相邻对，起点可为字符或字节。SentencePiece 是支持 BPE、Unigram 等算法的工具，不是 BPE 的别名。",
+        "BPE training repeatedly merges frequent adjacent pairs, starting from characters or bytes. SentencePiece is a toolkit supporting BPE, Unigram, and other algorithms, not another name for BPE.",
       ),
       b(
         "中文常按字或短词块切；英文会把 unhappiness 切成 un + happi + ness 这类子词。",
@@ -141,10 +141,10 @@ export const CHAPTERS: Chapter[] = [
       },
       {
         id: "t2",
-        prompt: b("为什么代码里成排的空格会很快耗尽上下文？", "Why do rows of spaces in code burn through the context quickly?"),
+        prompt: b("代码里的空格是否占用上下文长度？", "Does whitespace in code take up context length?"),
         choices: [
           b("空格对模型不可见，这个说法不成立", "Spaces are invisible to the model; the claim is false"),
-          b("缩进和空格通常也是 token，重复出现就会占长度", "Indentation and spaces are usually tokens too; repeating them takes length"),
+          b("空白通常也被编码，占多少 token 取决于具体 tokenizer", "Whitespace is usually encoded too; its token count depends on the tokenizer"),
           b("只有换行符算 token", "Only newlines count as tokens"),
           b("Tokenizer 会自动丢掉空白", "Tokenizers drop whitespace automatically"),
         ],
@@ -234,8 +234,8 @@ export const CHAPTERS: Chapter[] = [
       b("指出输出是 Value 的加权和", "State that the output is a weighted sum of Values"),
     ],
     hook: b(
-      "每个 token 不是独自思考。它会回头看句子里的其他 token，按相关程度把别人的信息借过来。",
-      "No token thinks alone. Each looks back at the sentence and borrows information from others, weighted by relevance.",
+      "一句「我爱猫」，第一个「我」能看见后面的「猫」吗？切换一张因果掩码，亲眼看未来的信息通路打开、再关闭。",
+      "In “我爱猫” (“I love cat”), can the first token see the last one? Toggle the causal mask and watch paths to future tokens open and close.",
     ),
     essence: [
       b(
@@ -377,8 +377,8 @@ export const CHAPTERS: Chapter[] = [
       b("解释除以 √d_k 是为了稳住 softmax 的尺度", "Explain that dividing by √d_k stabilizes softmax scale"),
     ],
     hook: b(
-      "公式只有一行。真正的陷阱是：点积会随维度变大，softmax 会变成「赢家通吃」，梯度死掉。",
-      "The formula is one line. The trap: dot products grow with dimension, softmax goes winner-take-all, gradients die.",
+      "公式只有一行。真正的陷阱是：未缩放点积的典型尺度随维度变大，softmax 可能过度集中，局部梯度变小。",
+      "The formula is one line. The trap: unscaled dot products typically grow in magnitude with dimension, which can concentrate softmax and shrink its local gradients.",
     ),
     essence: [
       b("Attention(Q,K,V) = softmax(QKᵀ / √d_k) V", "Attention(Q,K,V) = softmax(QKᵀ / √d_k) V"),
@@ -386,7 +386,7 @@ export const CHAPTERS: Chapter[] = [
         "若向量坐标是方差约 1 的随机数，点积的方差约等于 d_k。除以 √d_k 把尺度拉回常数。",
         "If coordinates are ~unit variance random numbers, dot-product variance ≈ d_k. Dividing by √d_k pulls the scale back to constant.",
       ),
-      b("softmax 对尺度极度敏感：温度低或分数差距大，就变成 one-hot。", "Softmax is scale-sensitive: low temperature or big gaps turn it into a one-hot."),
+      b("softmax 对尺度敏感：温度低或分数差距大时，分布可以接近 one-hot。", "Softmax is scale-sensitive: low temperature or large score gaps can make it approach one-hot."),
     ],
     model: [
       b("温度 T：logits / T 再 softmax。T→0 更贪心，T→∞ 更均匀", "Temperature T: softmax(logits / T). T→0 is greedy; T→∞ is uniform"),
@@ -401,8 +401,8 @@ export const CHAPTERS: Chapter[] = [
       "把训练时的 √d_k 和推理采样的 temperature 当成一回事。前者稳定点积，后者控制选词随机性。",
       "Confusing the training-time √d_k with sampling temperature. One stabilizes dot products; the other controls sampling randomness."),
     transfer: b(
-      "自己实现注意力时，漏掉 scale 会让长头、宽维度的模型几乎无法训练。",
-      "Implementing attention yourself? Forgetting the scale makes wide, deep models nearly untrainable.",
+      "自己实现注意力时，检查点积的尺度：漏掉 scale 可能让 softmax 饱和，增加优化困难。",
+      "When implementing attention, check dot-product scale: omitting the scale can saturate softmax and make optimization harder.",
     ),
     quiz: [
       {
@@ -585,24 +585,24 @@ export const CHAPTERS: Chapter[] = [
     mapSlot: "embed",
     lab: "rope",
     objectives: [
-      b("说明无位置信息时注意力是袋模型", "Show attention is a bag-of-words without position info"),
+      b("区分内容与位置对注意力的影响", "Distinguish content and position effects on attention"),
       b("用二维旋转解释 RoPE 如何编码相对位置", "Use 2D rotation to explain how RoPE encodes relative position"),
     ],
     hook: b(
-      "注意力本身对交换顺序几乎无感：它是一组点积。不把「第几个」写进向量，猫吃鱼和鱼吃猫无法区分。",
-      "Attention is nearly blind to order: it is a set of dot products. Without “which position” in the vectors, “cat eats fish” and “fish eats cat” are indistinguishable.",
+      "没有位置编码和掩码的自注意力会随输入排列一起重排。因果掩码也带来顺序结构；RoPE 则把相对位置直接写进 Q/K 的匹配。",
+      "Self-attention without positional encoding or a mask reorders with its input. A causal mask also introduces order structure; RoPE explicitly adds relative position to Q/K matching.",
     ),
     essence: [
       b("绝对位置：把 p 的正弦/学习向量加到 embedding 上（原版 Transformer、GPT-2）。", "Absolute positions: add sinusoidal/learned vectors to embeddings (original Transformer, GPT-2)."),
       b(
-        "RoPE：在 Q、K 上把相邻两维当成复平面，旋转 m·θ 角。点积自然只依赖相对距离 i−j。",
-        "RoPE: treat adjacent dimension pairs as the complex plane and rotate Q/K by m·θ. Dot products then depend only on relative distance i−j.",
+        "RoPE：对 Q、K 的成对维度按位置旋转。固定内容向量时，点积中的位置因素只依赖相对距离 i−j；点积仍取决于内容。",
+        "RoPE rotates paired Q/K dimensions by position. With content vectors fixed, the positional factor in the dot product depends on i−j; content still matters.",
       ),
       b("现代开源 LLM（Llama、Qwen、Mistral）几乎都用 RoPE。", "Nearly all modern open LLMs (Llama, Qwen, Mistral) use RoPE."),
     ],
     model: [
       b("旋转不改变向量长度，只改方向", "Rotation changes direction, never length"),
-      b("相邻 token 夹角小，远离的夹角大（在对应频率上）", "Nearby tokens differ by small angles; distant ones by large (at their frequencies)"),
+      b("不同维度对使用不同频率；角度会周期回绕，距离更远不一定夹角更大", "Dimension pairs use different frequencies; angles wrap, so greater distance does not always mean a larger angle"),
       b("长上下文往往靠调整 θ 基数（NTK / YaRN 等）", "Long context often tunes the θ base (NTK / YaRN, etc.)"),
     ],
     intuition: b(
@@ -620,15 +620,15 @@ export const CHAPTERS: Chapter[] = [
     quiz: [
       {
         id: "r1",
-        prompt: b("如果完全不加任何位置信息，自注意力更像什么？", "With no positional information at all, self-attention is more like?"),
+        prompt: b("不加位置编码、也不加掩码时，重排自注意力的输入会怎样？", "Without positional encoding or a mask, what happens when self-attention’s inputs are reordered?"),
         choices: [
           b("严格的句法解析器", "A strict syntax parser"),
-          b("对顺序不敏感的词袋混合（排列几乎不变）", "An order-insensitive bag-of-words mixture (permutation nearly invariant)"),
+          b("输出按同样的顺序重排（排列等变）", "Outputs reorder in the same way (permutation equivariance)"),
           b("卷积神经网络", "A convolutional network"),
           b("有限状态机", "A finite-state machine"),
         ],
         answer: 1,
-        why: b("点积匹配不管下标。顺序必须另注入。", "Dot-product matching ignores indices. Order must be injected separately."),
+        why: b("这里限定没有位置编码和掩码。因果 decoder 的掩码本身也能提供顺序信息，不能直接视为词袋。", "This assumes no positional encoding and no mask. A causal decoder’s mask also provides order information, so it is not simply a bag of words."),
       },
       {
         id: "r2",
@@ -676,8 +676,8 @@ export const CHAPTERS: Chapter[] = [
       "The stream is a bus. Attention is asking around; FFN is thinking behind closed doors. Depth = how many rounds of both you get.",
     ),
     pitfall: b(
-      "以为去掉残差只是「少一条线」。深度超过几个 block 以后，没有残差，梯度与信息都过不去。",
-      "Thinking removing residuals just “drops a wire”. Past a few blocks, without them neither gradients nor information survive.",
+      "以为去掉残差只是「少一条线」。深层网络失去残差通路，信息和梯度更难传递，优化通常更困难。",
+      "Thinking removing residuals just “drops a wire”. Without residual paths in a deep network, information and gradients are harder to propagate, often making optimization more difficult.",
     ),
     transfer: b(
       "数参数时，FFN 往往占一半以上。注意力不是唯一的大头。",
@@ -695,8 +695,8 @@ export const CHAPTERS: Chapter[] = [
         ],
         answer: 1,
         why: b(
-          "GPT-2 是 Post-LN；GPT-3 之后和 Llama 系是 Pre-LN。本课按现代默认。",
-          "GPT-2 was Post-LN; GPT-3 onwards and the Llama family are Pre-LN. This course follows the modern default.",
+          "GPT-2 已使用 Pre-LN，Llama 使用 Pre-RMSNorm；2017 原版 Transformer 是 Post-LN。",
+          "GPT-2 already used Pre-LN; Llama uses Pre-RMSNorm. The original 2017 Transformer used Post-LN.",
         ),
       },
       {
@@ -729,8 +729,8 @@ export const CHAPTERS: Chapter[] = [
       b("区分 temperature / top-p，并说出 KV cache 省了什么", "Distinguish temperature / top-p and state what the KV cache saves"),
     ],
     hook: b(
-      "一次前向只交出一个 token。所谓流式输出，就是把新 token 接在后面，再跑一遍——但过去的 K、V 可以缓存。",
-      "One forward pass yields one token. “Streaming” is just appending it and running again — but past Keys/Values can be cached.",
+      "自回归生成通常从最后位置的 logits 采样一个 token，再把它接回去。过去各层的 K、V 可以缓存，避免重复计算。",
+      "Autoregressive generation usually samples one token from the final position’s logits and appends it. Past K/V in each layer can be cached to avoid recomputation.",
     ),
     essence: [
       b(
@@ -746,7 +746,7 @@ export const CHAPTERS: Chapter[] = [
     model: [
       b("无缓存：每步对整个前缀做 O(t²) 注意力", "No cache: O(t²) attention over the whole prefix every step"),
       b("有缓存：每步对新增位置做 O(t) 增量注意力", "With cache: O(t) incremental attention per step"),
-      b("显存代价：cache 大小 ≈ 层数 × 头数 × 序列 × d_k × 2（K 和 V）", "Memory cost ≈ layers × heads × sequence × d_k × 2 (K and V)"),
+      b("KV cache 字节数 ≈ batch × 层数 × KV 头数 × 序列长 × d_head × 2 × 每元素字节数", "KV cache bytes ≈ batch × layers × KV heads × sequence length × d_head × 2 × bytes per element"),
     ],
     intuition: b(
       "写小说时不必每加一句就把前面整本重读一遍——除非你把书合上。KV cache 就是把已读页夹着。",
@@ -806,7 +806,7 @@ export const CHAPTERS: Chapter[] = [
     essence: [
       b("预训练：海量文本上的因果语言模型 loss，学世界统计与形式。", "Pretraining: causal LM loss on massive text — learning world statistics and form."),
       b("SFT：在指令-回答对上继续下一词预测，把「完成文档」拧成「遵循指令」。", "SFT: continued next-token prediction on instruction-answer pairs — turning “finish the document” into “follow the instruction”."),
-      b("偏好对齐（RLHF / DPO）：同一提示的好/坏回答之间拉开差距，不是再学一遍语言。", "Preference alignment (RLHF / DPO): widen the gap between good and bad answers — not relearn language."),
+      b("后训练：RLHF / DPO 可学习偏好；基于可验证奖励的 RL 也能增强数学、代码等求解行为。", "Post-training: RLHF / DPO can learn preferences; RL with verifiable rewards can also improve mathematical and coding problem-solving behavior."),
     ],
     model: [
       b("Teacher forcing：训练时右侧正确答案会被喂入，但有因果掩码，不能偷看", "Teacher forcing: the correct right side is fed in, but the causal mask prevents peeking"),
@@ -814,12 +814,12 @@ export const CHAPTERS: Chapter[] = [
       b("推理没有上帝给的右侧，必须真的一个一个采样", "Inference has no gifted right side — it must sample one by one"),
     ],
     intuition: b(
-      "预训练是在图书馆临摹；SFT 是跟教练做题；对齐是有人按铃说「这种口气不要」。三者叠在同一套权重上。",
-      "Pretraining is copying manuscripts in a library; SFT is doing exercises with a coach; alignment is a bell saying “not that tone”. All three stack on the same weights.",
+      "预训练从大规模数据学习；SFT 用示范指导行为；偏好或结果奖励让模型调整选择。这些阶段都可以改变能力与行为。",
+      "Pretraining learns from large datasets; SFT teaches through demonstrations; preference or outcome rewards shape choices. These stages can change both capabilities and behavior.",
     ),
     pitfall: b(
-      "以为 Chat 模型从零用对话数据训出来。底座能力几乎都来自预训练；对话数据只是一层薄薄的外壳。",
-      "Assuming chat models are trained from scratch on dialogue. Base capability comes almost entirely from pretraining; chat data is a thin shell.",
+      "许多助手模型先预训练再后训练。后训练不只是改口气：数据与奖励也能改善推理、工具使用和可靠性；效果取决于具体训练方案。",
+      "Many assistant models are pretrained before post-training. Post-training can improve reasoning, tool use, and reliability, not just tone; effects depend on the training recipe.",
     ),
     transfer: b(
       "模型「会装专家但乱编事实」，多半是预训练学会了专家口吻的统计，而不是检索到了事实库。",
@@ -869,14 +869,14 @@ export const CHAPTERS: Chapter[] = [
       "The Transformer in the paper and the one running in Qwen / Llama no longer share the same default parts. Same blocks, new screws.",
     ),
     essence: [
-      b("2017：Post-LN、绝对正弦位置、标准 GELU FFN、多头、encoder-decoder。", "2017: Post-LN, absolute sinusoidal positions, standard GELU FFN, multi-head, encoder-decoder."),
+      b("2017：Post-LN、绝对正弦位置、ReLU FFN、多头、encoder-decoder。", "2017: Post-LN, absolute sinusoidal positions, ReLU FFN, multi-head, encoder-decoder."),
       b("现代 decoder-only：Pre-RMSNorm、RoPE、SwiGLU、GQA、可选 MoE。", "Modern decoder-only: Pre-RMSNorm, RoPE, SwiGLU, GQA, optional MoE."),
       b("MoE：FFN 变成专家库，路由只点亮少数专家。参数暴涨，单 token 算量不按比例暴涨。", "MoE: FFNs become an expert bank; routing lights up a few. Parameters explode, per-token compute does not."),
     ],
     model: [
       b("Attn 参数 ≈ 4 · d · d（QKVO；GQA 会少 K/V）", "Attn params ≈ 4·d·d (QKVO; GQA reduces K/V)"),
       b("SwiGLU FFN ≈ 3 · d · d_ff，d_ff 常取 ~ 8/3 d 再对齐", "SwiGLU FFN ≈ 3·d·d_ff, with d_ff often ~8/3 d rounded"),
-      b("总参数大致：词表 embedding + N × (attn + ffn + 很小的 norm)", "Rough total: vocab embeddings + N × (attn + ffn + small norms)"),
+      b("总参数大致：词表 embedding + N × (attn + ffn + norm)；若输出头不与 embedding 绑定，还需再加一份 |V| × d", "Rough total: vocab embeddings + N × (attn + ffn + norms); add another |V| × d if the output head is untied"),
     ],
     intuition: b(
       "像汽车从化油器换到电喷：还是四个轮子，油耗、冷启动和能开多远已经换代。",

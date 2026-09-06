@@ -1,5 +1,13 @@
-1. 付 Apple Developer 99 美元，开 Small Business Program（佣金 15%）。
-2. App Store Connect 建 App：bundle app.residualstream.lab，仅 iPhone，竖屏。内购非消耗型 unlock.lifetime，价格 $17.99 / ¥98。
-3. 把 store/cn、store/us 文案、store/assets/icon-1024.png、fastlane/screenshots 贴进商店页。截图已是 1320×2868（iPhone 6.9"）。重拍：先 npm run dev，再 npm run shots。
-4. Xcode 选 Team，用 Products.storekit 测内购；Archive → TestFlight。隐私 URL 必须是已上线的 public/privacy.html。
-5. 按 store/ads 拍 15 秒 App Preview；上架后 ASA 只买「Transformer」「注意力机制」。CPI > $12 就停。
+发布说明（2026-09-07）
+
+App Store记录已存在：App ID 6807924553，bundle app.residualstream.lab，非消耗型内购 unlock.lifetime。
+本次会话只读核验时，版本1.0 / Build1和内购均为WAITING_FOR_REVIEW；本地修复不会自动进入已提交的Build1。
+
+1. 本地验收：npm test；运行开发服务器后执行test:flow、test:funnel、test:curriculum-ui。再构建production并执行test:production。
+2. 本地归档：fastlane ios archive。先测试、正式构建、校验、同步，再归档并比对包内资源；不会上传或提审。
+3. 原生购买验收：真实StoreKit环境下验证购买、取消、恢复、重装恢复、撤销后刷新。权益回归或本机模拟解锁不等于这些场景完成。
+4. 重新提审前核验当前ASC状态；等待审核的Build1需要明确替换动作。不要盲目运行ship。新包、文案和截图应作为同一版本提交。
+5. 审核联系邮箱沿用旧配置，尚未验证其收件能力；提交元数据前确认实际可收信地址。公开支持入口已改为GitHub Pages support.html。
+6. 截图单独使用build:shots/dist-shots；按README启动截图预览后npm run shots。不得把截图构建同步到正式原生包。
+7. 获批并公开下载后，实开https://apps.apple.com/app/id6807924553，再将APP_STORE_RELEASED改为true并部署。发布前网页准确显示待审核与4课免费。
+8. 先做小规模真实学习与购买验证。当前未代发邀请、未取得用户或付费结果。本地验证材料在docs/validation/pilot-kit.md。

@@ -1,1 +1,1 @@
-Change “I love cats.” Watch attention row 0 become [1, 0, 0].
+Can a token see the future? Predict, switch the causal mask, and inspect the attention weights. The attention experiment and three foundation lessons are free.

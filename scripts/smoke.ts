@@ -70,18 +70,17 @@ for (const ch of CHAPTERS) {
   ok("embed cos(猫,狗) ≈ 0.93", Math.abs(cosine(EMBED_2D["猫"]!, EMBED_2D["狗"]!) - 0.93) < 0.03);
 }
 
-// 5. loom: last-token goal + changed-text goal, against real tokenizer.
+// 5. Free attention experiment: opposite mask actions, verified against real math.
 {
-  const tokens = greedyTokenize("我爱猫");
-  const m1 = doStep("loom", "loom-d1").match!;
-  ok("loom-d1 last token", m1({ type: "query-set", index: tokens.length - 1, total: tokens.length }));
-  const m2 = doStep("loom", "loom-d2").match!;
-  ok("loom-d2 accepts 今天天气好", m2({ type: "text-set", joined: greedyTokenize("今天天气好").join("") }));
-  ok("loom-d2 rejects 我爱猫", !m2({ type: "text-set", joined: "我爱猫" }));
-  // The predict step's claim: row 0 of causal attention is [1, 0, ...].
-  const { Q, K, V } = projectQKV(embedTokens(tokens));
-  const { weights } = scaledDotProductAttention(Q, K, V, true);
-  ok("loom row0 = [1,0,0]", Math.abs(weights[0]![0]! - 1) < 1e-9 && weights[0]![1] === 0);
+  const off = doStep("loom", "loom-unmask").match!;
+  const on = doStep("loom", "loom-remask").match!;
+  ok("loom unmask rejects enabled mask", off({ type: "causal-set", on: false }) && !off({ type: "causal-set", on: true }));
+  ok("loom remask rejects disabled mask", on({ type: "causal-set", on: true }) && !on({ type: "causal-set", on: false }));
+  const { Q, K, V } = projectQKV(embedTokens(greedyTokenize("我爱猫")));
+  const masked = scaledDotProductAttention(Q, K, V, true).weights;
+  const open = scaledDotProductAttention(Q, K, V, false).weights;
+  ok("loom first row blocks all future tokens", masked[0]![0] === 1 && masked[0]!.slice(1).every((w) => w === 0));
+  ok("loom disabled mask actually exposes future information", open[0]!.slice(1).every((w) => w > 0));
 }
 
 // 6. qkv: the isMax hunt has exactly one reachable winner among 9 pairs.

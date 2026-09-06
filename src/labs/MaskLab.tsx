@@ -36,8 +36,8 @@ export function MaskLab({ onEvent }: LabProps) {
       </div>
       <p className="note">
         {pick({
-          zh: "看上三角：开着时是 −∞ / 权重 0，任何字都看不见自己右边。关掉后，未来的字泄漏给前面——训练就作废了。",
-          en: "Watch the upper triangle: with the mask on it is −∞ / weight 0 — no token sees its right side. Off, future tokens leak backward and training is void.",
+          zh: "使用未训练的演示权重。看上三角：开着时是 −∞ / 权重 0，任何字都看不见自己右边。关掉后，未来的字泄漏给前面——训练就作废了。",
+          en: "Using untrained demonstration weights. Watch the upper triangle: with the mask on it is −∞ / weight 0 — no token sees its right side. Off, future tokens leak backward and training is void.",
         })}
       </p>
       <p style={{ marginTop: 8 }}>{pick({ zh: "分数（含掩码）", en: "Scores (masked)" })}</p>

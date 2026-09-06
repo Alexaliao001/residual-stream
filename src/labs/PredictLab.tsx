@@ -86,8 +86,8 @@ export function PredictLab({ onEvent }: LabProps) {
       </div>
       <p className="note" style={{ marginTop: 10 }}>
         {pick({
-          zh: "真模型的分布来自上千亿参数；这里用一张手工 bigram 表，只为让你看见「分布 → 选一个 → 再分布」。",
-          en: "A real model’s distribution comes from hundreds of billions of parameters; here a hand-made bigram table exists only so you can see “distribution → pick one → next distribution”.",
+          zh: "这里用手工 bigram 表，只根据最后一个词给分布，用来演示生成循环。真实 Transformer 通过学习到的权重处理更长的上下文。",
+          en: "This hand-made bigram table conditions only on the last word to demonstrate the generation loop. Real Transformers use learned weights to process longer context.",
         })}
       </p>
     </div>

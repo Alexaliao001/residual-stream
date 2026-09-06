@@ -2,8 +2,8 @@ import { useMemo, useState } from "react";
 import { feedback } from "../lib/feedback";
 import { pick, useLang } from "../lib/i18n";
 import type { LabProps } from "../lib/lesson";
-import { addVec, fmt, heat } from "../lib/tensor";
-import { embedTokens, greedyTokenize, attentionBlock, transformerBlock } from "../lib/tiny";
+import { fmt, heat } from "../lib/tensor";
+import { embedTokens, greedyTokenize, transformerBlock } from "../lib/tiny";
 
 const STEPS = [
   { zh: "嵌入 x", en: "Embed x" },
@@ -20,10 +20,7 @@ export function BlockLab({ onEvent }: LabProps) {
   const pos = tokens.length - 1;
   const snap = useMemo(() => {
     const x = embedTokens(tokens);
-    const attn = attentionBlock(x.map((v) => v.slice()), true);
-    const mid = x.map((v, i) => addVec(v, attn.projected[i]!));
-    const block = transformerBlock(x, true);
-    return { x, attn, mid, block };
+    return { x, ...transformerBlock(x, true) };
   }, [tokens]);
 
   const stream =
@@ -34,8 +31,8 @@ export function BlockLab({ onEvent }: LabProps) {
         : step === 2
           ? snap.mid[pos]!
           : step === 3
-            ? snap.block.ff[pos]!
-            : snap.block.out[pos]!;
+            ? snap.ff[pos]!
+            : snap.out[pos]!;
 
   const max = Math.max(...stream.map(Math.abs), 0.2);
 
@@ -58,8 +55,8 @@ export function BlockLab({ onEvent }: LabProps) {
       </div>
       <p className="note">
         {pick({
-          zh: `只看最后一个 token「${tokens[pos]}」的 8 维残差流。注意力写增量，FFN 再写增量。主通道从不被覆盖，只被加上去。`,
-          en: `Watching only the last token “${tokens[pos]}”: its 8-dim residual stream. Attention writes an increment, then FFN writes another. The main channel is never overwritten — only added to.`,
+          zh: `使用未训练的 8 维演示权重。只看最后一个 token「${tokens[pos]}」的 8 维残差流。注意力写增量，FFN 再写增量。主通道从不被覆盖，只被加上去。`,
+          en: `Using untrained 8D demonstration weights. Watching only the last token “${tokens[pos]}”: its 8-dim residual stream. Attention writes an increment, then FFN writes another. The main channel is never overwritten — only added to.`,
         })}
       </p>
       <div className="stream" style={{ marginTop: 12 }}>

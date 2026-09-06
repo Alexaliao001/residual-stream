@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Ambient } from "./components/Ambient";
 import { BurstLayer } from "./components/BurstLayer";
 import { ChapterView } from "./components/ChapterView";
@@ -14,11 +14,9 @@ import { CHAPTERS, chapterById } from "./data/curriculum";
 import { hydrateEntitlement } from "./lib/iap";
 import { hasPro, isFreeChapter, subscribeEntitlement } from "./lib/product";
 import { emptyProgress, loadProgress, saveProgress, touchOpen } from "./lib/progress";
-import { go, openExam, openLayer, parseHash, subscribe } from "./lib/router";
+import { go, openExam, openLayer, parseHash, rememberLayer, subscribe } from "./lib/router";
 import { isShotMode, readShot, shotProgress, shotRoute } from "./lib/shot";
-import type { Identity, ProgressState, Route } from "./types";
-
-const OPEN_WITHOUT_IDENTITY: Route["name"][] = ["onboarding", "privacy", "terms"];
+import type { ProgressState, Route } from "./types";
 
 export default function App() {
   const shot = readShot();
@@ -28,7 +26,6 @@ export default function App() {
   );
   const [shareId, setShareId] = useState<string | null>(null);
   const [, setEntTick] = useState(0);
-  const identityRef = useRef(progress.identity);
 
   useEffect(() => subscribe(setRoute), []);
 
@@ -48,27 +45,22 @@ export default function App() {
   }, [progress]);
 
   useEffect(() => {
-    if (progress.identity) identityRef.current = progress.identity;
-  }, [progress.identity]);
-
-  useEffect(() => {
     void hydrateEntitlement();
     return subscribeEntitlement(() => setEntTick((n) => n + 1));
   }, []);
 
   useEffect(() => {
     if (isShotMode()) return;
-    if (!identityRef.current && !OPEN_WITHOUT_IDENTITY.includes(route.name)) {
+    if (route.name === "home" && !progress.identity && !progress.lastChapterId && !Object.keys(progress.chapters).length) {
       go({ name: "onboarding" });
     }
-  }, [progress.identity, route.name]);
+  }, [progress.identity, progress.lastChapterId, progress.chapters, route.name]);
 
   useEffect(() => {
     if (isShotMode()) return;
-    if (progress.identity && route.name === "onboarding") {
-      go({ name: "chapter", id: "predict" });
-    }
-  }, [progress.identity, route.name]);
+    if (route.name === "chapter" && !isFreeChapter(route.id) && !hasPro()) rememberLayer(route.id);
+    if (route.name === "exam" && !hasPro()) rememberLayer("exam");
+  }, [route]);
 
   function finishLesson(chapterId: string, total: number) {
     setProgress((p) => ({
@@ -79,12 +71,12 @@ export default function App() {
         [chapterId]: { stepsDone: total, stepsTotal: total, completed: true },
       },
     }));
-    setShareId(chapterId);
   }
 
   function finishExam(correct: number, total: number) {
     setProgress((p) => ({
       ...p,
+      examFirstAttempt: p.examFirstAttempt ?? { correct, total, at: new Date().toISOString() },
       chapters: {
         ...p.chapters,
         exam: { stepsDone: correct, stepsTotal: total, completed: correct === total },
@@ -92,13 +84,9 @@ export default function App() {
     }));
   }
 
-  function pickIdentity(id: Identity) {
-    identityRef.current = id;
-    setProgress((p) => ({ ...p, identity: id, lastChapterId: "predict" }));
-  }
-
-  function changeIdentity(id: Identity) {
-    setProgress((p) => ({ ...p, identity: id }));
+  function startLearning(id: "loom" | "predict") {
+    setProgress((p) => ({ ...p, lastChapterId: id }));
+    go({ name: "chapter", id });
   }
 
   function enterLayer(id: string) {
@@ -128,14 +116,13 @@ export default function App() {
 
   const pro = hasPro();
   let body: ReactNode = <Home progress={progress} onOpen={enterLayer} />;
-  if (route.name === "onboarding") body = <Onboarding onPick={pickIdentity} />;
+  if (route.name === "onboarding") body = <Onboarding onStart={startLearning} />;
   if (route.name === "glossary") body = <Glossary />;
-  if (route.name === "paywall") body = <Paywall identity={progress.identity} />;
+  if (route.name === "paywall") body = <Paywall />;
   if (route.name === "settings") {
     body = (
       <Settings
         onCleared={() => {
-          identityRef.current = null;
           setProgress(emptyProgress());
         }}
       />
@@ -143,17 +130,18 @@ export default function App() {
   }
   if (route.name === "privacy") body = <Privacy />;
   if (route.name === "terms") body = <Terms />;
-  if (route.name === "exam") body = pro ? <Exam onPass={finishExam} /> : <Paywall identity={progress.identity} />;
+  if (route.name === "exam") body = pro ? <Exam onPass={finishExam} firstAttempt={progress.examFirstAttempt} /> : <Paywall />;
   if (route.name === "chapter") {
     const ch = chapterById(route.id) ?? CHAPTERS[0]!;
     body =
       !isFreeChapter(ch.id) && !pro ? (
-        <Paywall identity={progress.identity} />
+        <Paywall />
       ) : (
         <ChapterView
           chapter={ch}
           progress={progress}
           onFinish={finishLesson}
+          onShare={setShareId}
           onOpen={enterLayer}
           onProgress={noteStep}
         />
@@ -161,24 +149,18 @@ export default function App() {
   }
 
   const shareCh = shareId ? CHAPTERS.find((c) => c.id === shareId) : undefined;
-  const showShare = Boolean(shareCh && shareId && !progress.shareSeen[shareId]);
 
   return (
     <>
       <Ambient />
       <BurstLayer />
-      <Shell route={route} progress={progress} onOpen={enterLayer} onIdentity={changeIdentity}>
+      <Shell route={route} progress={progress} onOpen={enterLayer}>
         {body}
-        {showShare && shareCh && (
+        {shareCh && (
           <ShareSheet
             layer={String(shareCh.index).padStart(2, "0")}
             title={shareCh.title}
-            identity={progress.identity}
             onClose={() => {
-              setProgress((p) => ({
-                ...p,
-                shareSeen: { ...p.shareSeen, [shareCh.id]: true },
-              }));
               setShareId(null);
             }}
           />

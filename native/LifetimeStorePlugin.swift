@@ -13,12 +13,34 @@ public class LifetimeStorePlugin: CAPPlugin, CAPBridgedPlugin {
   ]
 
   private let sku = "unlock.lifetime"
+  private var updatesTask: Task<Void, Never>?
+
+  public override func load() {
+    updatesTask = Task { @MainActor [weak self] in
+      for await result in Transaction.updates {
+        guard let self else { return }
+        do {
+          let transaction = try self.unwrap(result)
+          guard transaction.productID == self.sku else { continue }
+          let isOwned = try await self.owned()
+          await transaction.finish()
+          self.notifyListeners("entitlementChanged", data: ["owned": isOwned])
+        } catch {
+          CAPLog.print("LifetimeStore transaction verification failed: \(error.localizedDescription)")
+        }
+      }
+    }
+  }
+
+  deinit {
+    updatesTask?.cancel()
+  }
 
   @objc func getProduct(_ call: CAPPluginCall) {
-    Task {
+    Task { @MainActor in
       do {
         let products = try await Product.products(for: [sku])
-        guard let product = products.first else {
+        guard let product = products.first(where: { $0.id == sku }) else {
           call.reject("StoreKit 里还没有 \(sku)")
           return
         }
@@ -30,18 +52,28 @@ public class LifetimeStorePlugin: CAPPlugin, CAPBridgedPlugin {
   }
 
   @objc func purchase(_ call: CAPPluginCall) {
-    Task {
+    Task { @MainActor in
       do {
         let products = try await Product.products(for: [sku])
-        guard let product = products.first else {
+        guard let product = products.first(where: { $0.id == sku }) else {
           call.reject("StoreKit 里还没有 \(sku)")
           return
         }
         switch try await product.purchase() {
         case .success(let verification):
           let transaction = try self.unwrap(verification)
+          guard self.isActiveEntitlement(transaction) else {
+            call.reject("购买未返回有效的终身解锁权益。")
+            return
+          }
+          let isOwned = try await self.owned()
           await transaction.finish()
-          call.resolve(["ok": true])
+          self.notifyListeners("entitlementChanged", data: ["owned": isOwned])
+          if isOwned {
+            call.resolve(["ok": true, "owned": true])
+          } else {
+            call.resolve(["ok": false, "owned": false, "message": "还未找到有效的购买权益，请尝试恢复购买。"])
+          }
         case .userCancelled:
           call.resolve(["ok": false, "cancelled": true])
         case .pending:
@@ -56,13 +88,15 @@ public class LifetimeStorePlugin: CAPPlugin, CAPBridgedPlugin {
   }
 
   @objc func restore(_ call: CAPPluginCall) {
-    Task {
+    Task { @MainActor in
       do {
         try await AppStore.sync()
-        if await self.owned() {
-          call.resolve(["ok": true])
+        let isOwned = try await self.owned()
+        self.notifyListeners("entitlementChanged", data: ["owned": isOwned])
+        if isOwned {
+          call.resolve(["ok": true, "owned": true])
         } else {
-          call.resolve(["ok": false, "message": "没有找到可恢复的购买。"])
+          call.resolve(["ok": false, "owned": false, "message": "没有找到可恢复的购买。"])
         }
       } catch {
         call.reject(error.localizedDescription)
@@ -71,26 +105,36 @@ public class LifetimeStorePlugin: CAPPlugin, CAPBridgedPlugin {
   }
 
   @objc func status(_ call: CAPPluginCall) {
-    Task {
-      call.resolve(["owned": await self.owned()])
+    Task { @MainActor in
+      do {
+        call.resolve(["owned": try await self.owned()])
+      } catch {
+        call.reject(error.localizedDescription)
+      }
     }
   }
 
-  private func owned() async -> Bool {
+  private func owned() async throws -> Bool {
+    var isOwned = false
     for await item in Transaction.currentEntitlements {
-      if let transaction = try? unwrap(item), transaction.productID == sku {
-        return true
+      let transaction = try unwrap(item)
+      if isActiveEntitlement(transaction) {
+        isOwned = true
       }
     }
-    return false
+    return isOwned
+  }
+
+  private func isActiveEntitlement(_ transaction: Transaction) -> Bool {
+    transaction.productID == sku && transaction.revocationDate == nil && !transaction.isUpgraded
   }
 
   private func unwrap<T>(_ result: VerificationResult<T>) throws -> T {
     switch result {
     case .verified(let value):
       return value
-    default:
-      throw NSError(domain: "LifetimeStore", code: 1)
+    case .unverified(_, let error):
+      throw error
     }
   }
 }

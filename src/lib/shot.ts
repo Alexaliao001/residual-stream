@@ -1,10 +1,12 @@
 import { emptyProgress } from "./progress";
+import { isPreviewBuild } from "./product";
 import type { ProgressState, Route } from "../types";
 
-export const SHOTS = ["onboarding", "home", "predict", "paywall", "loom"] as const;
+export const SHOTS = ["onboarding", "home", "predict", "paywall", "loom", "block", "modern"] as const;
 export type ShotId = (typeof SHOTS)[number];
 
 export function readShot(): ShotId | null {
+  if (!isPreviewBuild()) return null;
   try {
     const v = new URLSearchParams(location.search).get("shot");
     if (v && (SHOTS as readonly string[]).includes(v)) return v as ShotId;
@@ -15,6 +17,7 @@ export function readShot(): ShotId | null {
 }
 
 export function isShotMode(): boolean {
+  if (!isPreviewBuild()) return false;
   try {
     return document.documentElement.classList.contains("shot");
   } catch {
@@ -50,8 +53,9 @@ export function shotProgress(shot: ShotId): ProgressState {
   if (shot === "home") return { ...base, chapters: lit("predict") };
   if (shot === "predict") return { ...base, lastChapterId: "predict" };
   if (shot === "paywall") {
-    return { ...base, lastChapterId: "embed", chapters: lit("predict", "token", "embed") };
+    return { ...base, lastChapterId: "loom", chapters: lit("predict", "token", "embed", "loom") };
   }
+  if (shot === "block" || shot === "modern") return { ...base, lastChapterId: shot };
   return { ...base, lastChapterId: "loom", chapters: lit("predict", "token", "embed") };
 }
 
@@ -60,5 +64,6 @@ export function shotRoute(shot: ShotId): Route {
   if (shot === "home") return { name: "home" };
   if (shot === "predict") return { name: "chapter", id: "predict" };
   if (shot === "paywall") return { name: "paywall" };
+  if (shot === "block" || shot === "modern") return { name: "chapter", id: shot };
   return { name: "chapter", id: "loom" };
 }

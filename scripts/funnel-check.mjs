@@ -1,110 +1,57 @@
-import { fileURLToPath, pathToFileURL } from "url";
-import { dirname, join } from "path";
+import puppeteer from "puppeteer-core";
 
-const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-
-async function loadPuppeteer() {
-  try {
-    return await import("puppeteer-core");
-  } catch {
-    const fallback = "/tmp/rs-shot-npm/node_modules/puppeteer-core/lib/esm/puppeteer/puppeteer-core.js";
-    return await import(pathToFileURL(fallback).href);
-  }
-}
-
-const puppeteer = await loadPuppeteer();
-const chrome = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
-const BASE = "http://127.0.0.1:5173";
+const BASE = process.env.TEST_BASE_URL ?? "http://127.0.0.1:5173";
+const chrome = process.env.CHROME_PATH ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 let failures = 0;
-
-function check(name, ok, extra = "") {
-  console.log(`${ok ? "PASS" : "FAIL"} ${name}${extra ? ` — ${extra}` : ""}`);
+function check(name, ok, detail = "") {
+  console.log(`${ok ? "PASS" : "FAIL"} ${name}${detail ? ` — ${detail}` : ""}`);
   if (!ok) failures += 1;
 }
-
-const browser = await puppeteer.launch({
-  executablePath: chrome,
-  headless: true,
-  args: ["--no-first-run", "--disable-gpu"],
-});
-
+const browser = await puppeteer.launch({ executablePath: chrome, headless: true, args: ["--no-first-run", "--disable-gpu"] });
 async function freshPage(lang = "zh") {
   const page = await browser.newPage();
-  await page.setViewport({ width: 440, height: 956, deviceScaleFactor: 2 });
+  await page.setViewport({ width: 390, height: 844 });
   await page.goto(`${BASE}/?lang=${lang}`, { waitUntil: "networkidle0" });
-  await page.evaluate(() => localStorage.clear());
+  await page.evaluate(() => { localStorage.clear(); localStorage.setItem("residual-stream-lab/store-preview", "1"); });
+  await page.reload({ waitUntil: "networkidle0" });
   return page;
 }
-
-try {
-  // 1. Fresh user lands on onboarding
-  let page = await freshPage();
-  await page.reload({ waitUntil: "networkidle0" });
-  await page.waitForSelector(".id-card", { timeout: 10000 });
-  const cards = await page.$$eval(".id-card", (els) => els.length);
-  check("onboarding shows 3 identities", cards === 3, `found ${cards}`);
-
-  // 2. Pick engineer -> chapter predict
-  await page.click(".id-card");
-  await page.waitForSelector(".lesson", { timeout: 10000 });
-  const h1 = await page.$eval(".chapter-head h1", (el) => el.textContent);
-  check("identity pick opens layer 01", h1.includes("预言机"), `h1=${h1}`);
-
-  // 3. Interact with predict lab (tap a candidate word)
-  const before = await page.$$eval(".token-row .token", (els) => els.length);
-  await page.click(".bars .col .token");
-  await new Promise((r) => setTimeout(r, 300));
-  const after = await page.$$eval(".token-row .token", (els) => els.length);
-  check("predict lab extends the sentence", after === before + 1, `tokens ${before} -> ${after}`);
-
-  // 4. Locked layer redirects to paywall (simulate store preview: localhost unlocks all otherwise)
-  await page.evaluate(() => localStorage.setItem("residual-stream-lab/store-preview", "1"));
-  await page.evaluate(() => (location.hash = "#/chapter/loom"));
-  await page.waitForSelector(".gate", { timeout: 10000 });
-  const gateH1 = await page.$eval(".gate h1", (el) => el.textContent);
-  check("loom redirects free user to paywall", gateH1.includes("注意力还锁着"), `h1=${gateH1}`);
-
-  // 5. Paywall escape hatch back to free layer
-  await page.click(".gate .btn.ghost");
-  await page.waitForSelector(".lesson", { timeout: 10000 });
-  check("paywall ghost button returns to free layer", true);
-
-  // 6. Settings renders
-  await page.evaluate(() => (location.hash = "#/settings"));
-  await page.waitForSelector(".settings-list", { timeout: 10000 });
-  const rows = await page.$$eval(".settings-list .set-row", (els) => els.length);
-  check("settings lists rows", rows >= 4, `rows=${rows}`);
-
-  // 7. Language toggle switches UI (mobile: button lives in the nav drawer)
-  await page.evaluate(() => (location.hash = "#/"));
-  await page.waitForSelector(".home", { timeout: 10000 });
-  const menuBtn = await page.$(".topbar-menu");
-  if (menuBtn) {
-    await menuBtn.click();
-    await page.waitForSelector(".sidebar.open", { timeout: 10000 });
-  }
-  await page.evaluate(() => {
-    const btn = document.querySelectorAll(".lang-switch button")[1];
-    btn?.click();
-  });
-  await new Promise((r) => setTimeout(r, 400));
-  const homeH1 = await page.$eval(".home-intro h1", (el) => el.textContent);
-  check("EN toggle translates home", homeH1.includes("Twist the model open"), `h1=${homeH1}`);
-
-  // 8. English funnel end-to-end
-  await page.close();
-  page = await freshPage("en");
-  await page.reload({ waitUntil: "networkidle0" });
-  await page.waitForSelector(".id-card", { timeout: 10000 });
-  const enH1 = await page.$eval(".gate h1", (el) => el.textContent);
-  check("EN locale onboards in English", enH1.includes("twisting"), `h1=${enH1}`);
-  await page.click(".id-card");
-  await page.waitForSelector(".lesson", { timeout: 10000 });
-  const enChapter = await page.$eval(".chapter-head h1", (el) => el.textContent);
-  check("EN chapter 01 title", enChapter.includes("Predictor"), `h1=${enChapter}`);
-
-  console.log(failures === 0 ? "\nFUNNEL OK" : `\nFUNNEL FAILURES: ${failures}`);
-  process.exitCode = failures === 0 ? 0 : 1;
-} finally {
-  await browser.close();
+async function clickText(page, text) {
+  await page.evaluate((label) => [...document.querySelectorAll("button")].find((button) => button.textContent.includes(label))?.click(), text);
 }
+try {
+  const page = await freshPage();
+  await page.waitForSelector('[data-testid="onboarding-attention"]');
+  check("welcome offers a free experiment and a basics path", Boolean(await page.$('[data-testid="onboarding-basics"]')));
+  const headerHeight = await page.$eval(".topbar", (header) => header.getBoundingClientRect().height);
+  check("mobile header does not expand into empty space", headerHeight <= 64, `${headerHeight}px`);
+  await page.click('[data-testid="onboarding-attention"]');
+  await page.waitForSelector(".matrix");
+  check("free attention opens without identity selection", page.url().endsWith("#/chapter/loom"));
+  const weights = () => page.$$eval(".matrix tbody tr:first-child td", (cells) => cells.map((cell) => Number(cell.title)));
+  check("causal first row has no future weights", (await weights()).slice(1).every((weight) => weight === 0));
+  await clickText(page, "关掉：允许看未来");
+  await page.waitForFunction(() => Number(document.querySelector(".matrix tbody tr:first-child td:nth-of-type(2)").title) > 0);
+  check("mask switch changes the actual probabilities", (await weights()).slice(1).every((weight) => weight > 0));
+  await clickText(page, "因果掩码开");
+  await page.waitForFunction(() => Number(document.querySelector(".matrix tbody tr:first-child td:nth-of-type(2)").title) === 0);
+  check("restoring mask removes future links", await page.$$eval(".loom path.loom-draw", (paths) => paths.length === 1));
+  await page.goto(`${BASE}/?lang=zh#/chapter/heads`, { waitUntil: "networkidle0" });
+  await page.waitForSelector(".gate h1");
+  check("paid chapter gates after four free lessons", (await page.$eval(".gate", (gate) => gate.textContent)).includes("9 课"));
+  await page.click(".gate .btn.ghost");
+  await page.waitForSelector(".matrix");
+  check("paywall returns to the full free attention experiment", page.url().endsWith("#/chapter/loom"));
+  await page.goto(`${BASE}/?lang=zh#/settings`, { waitUntil: "networkidle0" });
+  check("settings provides working help entry", await page.$$eval(".set-row", (rows) => rows.some((row) => row.getAttribute("href")?.endsWith("/support.html"))));
+  await page.close();
+
+  const en = await freshPage("en");
+  check("English welcome clearly names the learning task", (await en.$eval(".gate h1", (heading) => heading.textContent)).includes("tokens"));
+  await en.click('[data-testid="onboarding-basics"]');
+  await en.waitForSelector(".lesson");
+  check("English basics path starts at prediction", en.url().endsWith("#/chapter/predict"));
+  await en.close();
+  console.log(failures ? `FUNNEL FAILURES: ${failures}` : "FUNNEL OK");
+  process.exitCode = failures ? 1 : 0;
+} finally { await browser.close(); }

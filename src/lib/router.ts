@@ -9,7 +9,7 @@ export function rememberLayer(id: string): void {
 }
 
 export function takeIntendedLayer(): string {
-  const id = intendedLayer ?? "loom";
+  const id = intendedLayer ?? "qkv";
   intendedLayer = null;
   return id;
 }

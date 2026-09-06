@@ -71,6 +71,7 @@ export type ProgressState = {
   lastOpenISO?: string;
   streak: number;
   shareSeen: Record<string, boolean>;
+  examFirstAttempt?: { correct: number; total: number; at: string };
 };
 
 export type Route =

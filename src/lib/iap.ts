@@ -1,62 +1,75 @@
-import { registerPlugin, WebPlugin } from "@capacitor/core";
+import { App } from "@capacitor/app";
+import { registerPlugin, type PluginListenerHandle } from "@capacitor/core";
 import { t } from "./i18n";
 import { isNativeApp } from "./native";
-import { PRICE, unlockPro } from "./product";
+import { isLocalTestApp, setProEntitlement, unlockPro } from "./product";
 
 export type StoreProduct = { price: string; title: string };
-export type PurchaseResult = { ok: boolean; cancelled?: boolean; message?: string };
+export type PurchaseResult = { ok: boolean; owned?: boolean; cancelled?: boolean; simulated?: boolean; message?: string };
 
 type LifetimeStorePlugin = {
   getProduct(): Promise<StoreProduct>;
   purchase(): Promise<PurchaseResult>;
   restore(): Promise<PurchaseResult>;
   status(): Promise<{ owned: boolean }>;
+  addListener(event: "entitlementChanged", listener: (state: { owned: boolean }) => void): Promise<PluginListenerHandle>;
 };
 
-class LifetimeStoreWeb extends WebPlugin implements LifetimeStorePlugin {
-  async getProduct(): Promise<StoreProduct> {
-    return { price: `${PRICE.cny} · ${PRICE.usd}`, title: t("终身解锁", "Lifetime unlock") };
-  }
-  async purchase(): Promise<PurchaseResult> {
-    return { ok: true };
-  }
-  async restore(): Promise<PurchaseResult> {
-    return { ok: false, message: t("网页没有可恢复的票据。", "The web build has no receipt to restore.") };
-  }
-  async status(): Promise<{ owned: boolean }> {
-    return { owned: false };
-  }
+const LifetimeStore = registerPlugin<LifetimeStorePlugin>("LifetimeStore");
+let entitlementRevision = 0;
+let statusRequest = 0;
+let storeSubscription: Promise<PluginListenerHandle | undefined> | undefined;
+let foregroundSubscription: Promise<PluginListenerHandle | undefined> | undefined;
+
+function applyStoreEntitlement(owned: boolean): void {
+  entitlementRevision += 1;
+  setProEntitlement(owned);
 }
 
-const LifetimeStore = registerPlugin<LifetimeStorePlugin>("LifetimeStore", {
-  web: () => new LifetimeStoreWeb(),
-});
+function monitorEntitlement(): void {
+  storeSubscription ??= LifetimeStore.addListener("entitlementChanged", (state) => {
+    if (typeof state.owned === "boolean") applyStoreEntitlement(state.owned);
+  }).catch(() => {
+    storeSubscription = undefined;
+    return undefined;
+  });
+  foregroundSubscription ??= App.addListener("appStateChange", (state) => {
+    if (state.isActive) void hydrateEntitlement();
+  }).catch(() => {
+    foregroundSubscription = undefined;
+    return undefined;
+  });
+}
 
-export async function loadStorePrice(): Promise<string> {
+export async function loadStorePrice(): Promise<string | null> {
+  if (!isNativeApp()) return null;
   try {
     const p = await LifetimeStore.getProduct();
-    if (p.price) return p.price;
+    return p.price.trim() || null;
   } catch {
-    /* StoreKit not wired yet */
+    return null;
   }
-  return `${PRICE.cny} · ${PRICE.usd}`;
 }
 
 export async function purchaseLifetime(): Promise<PurchaseResult> {
   if (isNativeApp()) {
     try {
       const r = await LifetimeStore.purchase();
-      if (r.ok) unlockPro();
+      if (typeof r.owned === "boolean") applyStoreEntitlement(r.owned);
+      else if (r.ok) applyStoreEntitlement(true);
       return r;
     } catch {
       return {
         ok: false,
-        message: t("内购暂时打不开。可先点恢复购买。", "Purchase could not open. Try Restore Purchases first."),
+        message: t("暂时无法连接 App Store，请稍后重试。", "Could not connect to the App Store. Please try again later."),
       };
     }
   }
-  unlockPro();
-  return { ok: true };
+  if (isLocalTestApp()) {
+    unlockPro();
+    return { ok: true, simulated: true };
+  }
+  return { ok: false, message: t("购买需要在 iPhone App 内完成。", "Purchases are available inside the iPhone app.") };
 }
 
 export async function restoreLifetime(): Promise<PurchaseResult> {
@@ -65,7 +78,8 @@ export async function restoreLifetime(): Promise<PurchaseResult> {
   }
   try {
     const r = await LifetimeStore.restore();
-    if (r.ok) unlockPro();
+    if (typeof r.owned === "boolean") applyStoreEntitlement(r.owned);
+    else if (r.ok) applyStoreEntitlement(true);
     return r.ok
       ? r
       : { ok: false, message: r.message ?? t("没有找到可恢复的购买。", "No restorable purchase found.") };
@@ -79,10 +93,15 @@ export async function restoreLifetime(): Promise<PurchaseResult> {
 
 export async function hydrateEntitlement(): Promise<void> {
   if (!isNativeApp()) return;
+  monitorEntitlement();
+  const request = ++statusRequest;
+  const revision = entitlementRevision;
   try {
     const s = await LifetimeStore.status();
-    if (s.owned) unlockPro();
+    if (request === statusRequest && revision === entitlementRevision && typeof s.owned === "boolean") {
+      applyStoreEntitlement(s.owned);
+    }
   } catch {
-    /* first launch has no StoreKit session yet */
+    /* An unavailable StoreKit check must not revoke a cached purchase. */
   }
 }

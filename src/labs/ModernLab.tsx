@@ -31,7 +31,7 @@ export function ModernLab({ onEvent }: LabProps) {
       <div className="compare">
         <div className="col">
           <h4>{pick({ zh: "2017 原版", en: "2017 original" })}</h4>
-          <p>Encoder-Decoder · sinusoidal PE · Post-LN · standard GELU FFN · full multi-head</p>
+          <p>Encoder-Decoder · sinusoidal PE · Post-LN · ReLU FFN · full multi-head</p>
         </div>
         <div className="col">
           <h4>{pick({ zh: "Llama / Qwen 系", en: "Llama / Qwen line" })}</h4>
@@ -40,8 +40,8 @@ export function ModernLab({ onEvent }: LabProps) {
       </div>
       <p className="note" style={{ marginTop: 12 }}>
         {pick({
-          zh: `粗算参数（忽略 norm 与 GQA 折扣）。头数 ${cfg.h} 只影响 dₖ = d/h = ${Math.round(cfg.d / cfg.h)}，不改 QKVO 的 4d²。`,
-          en: `Rough parameter math (ignoring norms and the GQA discount). Heads ${cfg.h} only affect dₖ = d/h = ${Math.round(cfg.d / cfg.h)}; QKVO stays 4d².`,
+          zh: `粗算参数（假设绑定输入/输出词表，忽略 norm 与 GQA 折扣）。头数 ${cfg.h} 只影响 dₖ = d/h = ${(cfg.d / cfg.h).toFixed(2)}，不改 QKVO 的 4d²；标准等宽头要求 d 能被 h 整除。`,
+          en: `Rough parameter math (assuming tied input/output embeddings; ignoring norms and the GQA discount). Heads ${cfg.h} only affect dₖ = d/h = ${(cfg.d / cfg.h).toFixed(2)}; QKVO stays 4d²; standard equal-width heads require d to be divisible by h.`,
         })}
       </p>
       <div className="lab-toolbar">

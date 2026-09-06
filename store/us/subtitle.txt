@@ -1,1 +1,1 @@
-Open the LLM
+Explore Transformer mechanics

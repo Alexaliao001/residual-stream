@@ -2,32 +2,45 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CHAPTERS } from "../data/curriculum";
 import { feedback } from "../lib/feedback";
 import { getLang, pick, setLang, useLang } from "../lib/i18n";
-import { isNativeApp } from "../lib/native";
 import { useRevealScope } from "../lib/reveal";
 import {
-  IDENTITIES,
+  FREE_CHAPTERS,
   hasPro,
   isFreeChapter,
-  isLocalHost,
+  isLocalTestApp,
   isStorePreview,
   setStorePreview,
 } from "../lib/product";
 import { completedCount } from "../lib/progress";
 import { go, openExam } from "../lib/router";
 import { MusicToggle } from "./MusicToggle";
-import type { Identity, ProgressState, Route } from "../types";
+import type { ProgressState, Route } from "../types";
+
+const TERMS: Record<string, string> = {
+  predict: "Next-token prediction",
+  token: "Tokenization",
+  embed: "Embedding",
+  loom: "Attention",
+  qkv: "Query · Key · Value",
+  softmax: "Scaled dot-product",
+  mask: "Causal mask",
+  heads: "Multi-head attention",
+  rope: "Position encoding",
+  block: "Residual · MLP · Norm",
+  generate: "Sampling",
+  train: "Training",
+  modern: "Modern architectures",
+};
 
 export function Shell({
   route,
   progress,
   onOpen,
-  onIdentity,
   children,
 }: {
   route: Route;
   progress: ProgressState;
   onOpen: (id: string) => void;
-  onIdentity: (id: Identity) => void;
   children: ReactNode;
 }) {
   useLang();
@@ -72,22 +85,18 @@ export function Shell({
   return (
     <div className="shell">
       <header className="topbar">
-        {progress.identity ? (
-          <button
-            type="button"
-            className="topbar-menu"
-            aria-expanded={navOpen}
-            aria-controls="app-nav"
-            onClick={() => {
-              feedback.tap();
-              setNavOpen(true);
-            }}
-          >
-            {pick({ zh: "目录", en: "Menu" })}
-          </button>
-        ) : (
-          <span className="topbar-slot" aria-hidden />
-        )}
+        <button
+          type="button"
+          className="topbar-menu"
+          aria-expanded={navOpen}
+          aria-controls="app-nav"
+          onClick={() => {
+            feedback.tap();
+            setNavOpen(true);
+          }}
+        >
+          {pick({ zh: "目录", en: "Menu" })}
+        </button>
         <a
           className="topbar-brand"
           href="#/"
@@ -134,7 +143,7 @@ export function Shell({
         </a>
         <div className="mastery">
           <div className="mastery-row">
-            <span>{pick({ zh: "点亮", en: "Lit" })}</span>
+            <span>{pick({ zh: "课程完成", en: "Course progress" })}</span>
             <span>
               {done}/{CHAPTERS.length}
             </span>
@@ -143,85 +152,69 @@ export function Shell({
             <span style={{ width: `${pct}%` }} />
           </div>
         </div>
-        {progress.identity && (
-          <nav className="nav" aria-label={pick({ zh: "课程", en: "Course" })}>
-            {CHAPTERS.map((c, i) => {
-              const active = route.name === "chapter" && route.id === c.id;
-              const ok = progress.chapters[c.id]?.completed;
-              const locked = !isFreeChapter(c.id) && !pro;
-              const cls = [active ? "active" : "", ok ? "lit" : "", locked ? "locked" : ""]
-                .filter(Boolean)
-                .join(" ");
-              return (
-                <a
-                  key={c.id}
-                  href={`#/chapter/${c.id}`}
-                  className={cls || undefined}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    onOpen(c.id);
-                  }}
-                >
-                  <span className="node" aria-hidden />
-                  <span className="idx">{String(c.index).padStart(2, "0")}</span>
-                  <span className="nav-title">{pick(c.title)}</span>
-                  {locked && <span className="lock-tag">{pick({ zh: "锁", en: "locked" })}</span>}
-                  {i < CHAPTERS.length - 1 && <span className="wire" aria-hidden />}
-                </a>
-              );
-            })}
-          </nav>
-        )}
-        {progress.identity && (
-          <div className="side-links">
-            <a
-              href="#/glossary"
-              className={route.name === "glossary" ? "active" : undefined}
-              onClick={(e) => {
-                e.preventDefault();
-                go({ name: "glossary" });
-              }}
-            >
-              {pick({ zh: "零件名", en: "Parts" })}
-            </a>
-            <a
-              href="#/exam"
-              className={route.name === "exam" ? "active" : undefined}
-              onClick={(e) => {
-                e.preventDefault();
-                openExam();
-              }}
-            >
-              {pick({ zh: "毕业考", en: "Final" })}
-            </a>
-            <a
-              href="#/settings"
-              className={route.name === "settings" ? "active" : undefined}
-              onClick={(e) => {
-                e.preventDefault();
-                go({ name: "settings" });
-              }}
-            >
-              {pick({ zh: "设置", en: "Settings" })}
-            </a>
-          </div>
-        )}
-        {progress.identity && (
-          <div className="id-switch" aria-label={pick({ zh: "身份", en: "Identity" })}>
-            {IDENTITIES.map((p) => (
-              <button
-                key={p.id}
-                className={progress.identity === p.id ? "on" : undefined}
-                onClick={() => {
-                  feedback.tap();
-                  onIdentity(p.id);
+        <p className="nav-access">{pick({
+          zh: `${FREE_CHAPTERS.length} 课免费 · ${CHAPTERS.length - FREE_CHAPTERS.length} 课一次解锁`,
+          en: `${FREE_CHAPTERS.length} free · ${CHAPTERS.length - FREE_CHAPTERS.length} with lifetime unlock`,
+        })}</p>
+        <nav className="nav" aria-label={pick({ zh: "课程", en: "Course" })}>
+          {CHAPTERS.map((c, i) => {
+            const active = route.name === "chapter" && route.id === c.id;
+            const ok = progress.chapters[c.id]?.completed;
+            const locked = !isFreeChapter(c.id) && !pro;
+            const cls = [active ? "active" : "", ok ? "lit" : "", locked ? "locked" : ""]
+              .filter(Boolean)
+              .join(" ");
+            return (
+              <a
+                key={c.id}
+                href={`#/chapter/${c.id}`}
+                className={cls || undefined}
+                onClick={(e) => {
+                  e.preventDefault();
+                  onOpen(c.id);
                 }}
               >
-                {pick(p.label)}
-              </button>
-            ))}
-          </div>
-        )}
+                <span className="node" aria-hidden />
+                <span className="idx">{String(c.index).padStart(2, "0")}</span>
+                <span className="nav-title">{pick(c.title)}<small>{TERMS[c.id]}</small></span>
+                {locked && <span className="lock-tag">{pick({ zh: "锁", en: "locked" })}</span>}
+                {i < CHAPTERS.length - 1 && <span className="wire" aria-hidden />}
+              </a>
+            );
+          })}
+        </nav>
+        <div className="side-links">
+          <a
+            href="#/glossary"
+            className={route.name === "glossary" ? "active" : undefined}
+            onClick={(e) => {
+              e.preventDefault();
+              go({ name: "glossary" });
+            }}
+          >
+            {pick({ zh: "术语表", en: "Glossary" })}
+          </a>
+          <a
+            href="#/exam"
+            className={route.name === "exam" ? "active" : undefined}
+            onClick={(e) => {
+              e.preventDefault();
+              openExam();
+            }}
+          >
+            {pick({ zh: "综合练习", en: "Practice" })}
+          </a>
+          <a
+            href="#/settings"
+            className={route.name === "settings" ? "active" : undefined}
+            onClick={(e) => {
+              e.preventDefault();
+              go({ name: "settings" });
+            }}
+          >
+            {pick({ zh: "设置", en: "Settings" })}
+          </a>
+        </div>
         <div className="lang-switch" role="group" aria-label={pick({ zh: "语言", en: "Language" })}>
           <button
             type="button"
@@ -247,7 +240,7 @@ export function Shell({
           </button>
         </div>
         <MusicToggle />
-        {isLocalHost() && !isNativeApp() && (
+        {isLocalTestApp() && (
           <button
             className="side-preview"
             onClick={() => {

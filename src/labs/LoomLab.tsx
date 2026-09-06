@@ -9,6 +9,7 @@ export function LoomLab({ onEvent }: LabProps) {
   useLang();
   const [text, setText] = useState("我爱猫");
   const [qi, setQi] = useState(0);
+  const [causal, setCausal] = useState(true);
   const [playing, setPlaying] = useState(false);
   const timerRef = useRef<number | null>(null);
   const tokens = useMemo(() => {
@@ -17,8 +18,8 @@ export function LoomLab({ onEvent }: LabProps) {
   }, [text]);
   const attn = useMemo(() => {
     const xs = embedTokens(tokens);
-    return attentionBlock(xs, true, false);
-  }, [tokens]);
+    return attentionBlock(xs, causal, false);
+  }, [tokens, causal]);
   const weights = attn.headOuts[0]!.weights;
   const safeQi = Math.min(qi, tokens.length - 1);
 
@@ -39,6 +40,14 @@ export function LoomLab({ onEvent }: LabProps) {
       if (timerRef.current) window.clearInterval(timerRef.current);
     };
   }, [playing, tokens.length]);
+
+  function setMask(on: boolean) {
+    feedback.select();
+    setCausal(on);
+    setQi(0);
+    setPlaying(false);
+    onEvent?.({ type: "causal-set", on });
+  }
 
   function selectQ(i: number) {
     feedback.select();
@@ -97,9 +106,22 @@ export function LoomLab({ onEvent }: LabProps) {
           })}
         </span>
       </div>
+      <div className="lab-toolbar">
+        <button className={`chip ${causal ? "on" : ""}`} aria-pressed={causal} onClick={() => setMask(true)}>
+          {pick({ zh: "因果掩码开", en: "Causal mask on" })}
+        </button>
+        <button className={`chip ${!causal ? "on" : ""}`} aria-pressed={!causal} onClick={() => setMask(false)}>
+          {pick({ zh: "关掉：允许看未来", en: "Off: allow future tokens" })}
+        </button>
+        <span className="note">
+          {pick(causal
+            ? { zh: "第一行只能看自己，未来权重为 0。", en: "In the first row: only itself is visible; future weights are 0." }
+            : { zh: "掩码关闭：第一行也能看见右侧 token。这不符合下一词训练的规则。", en: "Mask off: even the first row can see later tokens. This breaks the next-token training rule." })}
+        </span>
+      </div>
       <svg className="loom" viewBox={`0 0 ${Math.max(320, tokens.length * 72)} 200`} aria-label={pick({ zh: "注意力织线", en: "Attention threads" })}>
         <defs>
-          <filter id="loom-glow" x="-30%" y="-30%" width="160%" height="160%">
+          <filter id="loom-glow" filterUnits="userSpaceOnUse" x="0" y="0" width={Math.max(320, tokens.length * 72)} height="200">
             <feGaussianBlur stdDeviation="2.4" result="b" />
             <feMerge>
               <feMergeNode in="b" />
@@ -133,6 +155,7 @@ export function LoomLab({ onEvent }: LabProps) {
         ))}
         {tokens.map((_, j) => {
           const w = weights[safeQi]![j]!;
+          if (w === 0) return null;
           const x1 = safeQi * 72 + 36;
           const x2 = j * 72 + 36;
           const c = (x1 + x2) / 2;
@@ -170,8 +193,8 @@ export function LoomLab({ onEvent }: LabProps) {
       </div>
       <p className="note">
         {pick({
-          zh: "上头是 query（谁在看），下头是 key。线越粗，这一头从那里借得越多。矩阵是第 0 头、带因果掩码的真实 softmax。",
-          en: "Top row = queries (who is looking); bottom row = keys. Thicker thread = more borrowed. The matrix is head 0’s real softmax with causal masking.",
+          zh: "上头是 query（谁在看），下头是 key。线越粗，这一头从那里借得越多；权重为 0 就没有连线。矩阵是未训练的演示权重实时计算的第 0 头 softmax，数值不代表词语的真实语义关系。",
+          en: "Top = queries (who is looking); bottom = keys. Thicker thread = more borrowed; zero weight means no thread. Head 0’s softmax is computed live using untrained demonstration weights, not learned semantic relationships.",
         })}
       </p>
       <Matrix

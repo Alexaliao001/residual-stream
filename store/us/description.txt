@@ -1,9 +1,11 @@
-Residual Stream is a 13-layer instrument for decoder-only Transformers — not another AI course catalog.
+Build intuition for decoder-only Transformers with 13 short lessons. Residual Stream is for learners who have used LLMs, know a little code, and want to understand attention and residual connections.
 
-The first three layers are free and complete: next-token, tokenize, embed. Layer 4 (attention) is the door. You will watch a real causal softmax: the first row of “I love cats” is [1, 0, 0] because the future does not exist yet.
+Start with a free experiment: can a token see the future? Make a prediction, switch the causal mask, inspect the attention links and matrix, then test your understanding on a new example. Or begin with next-token prediction, tokenization and embeddings.
 
-Lifetime unlock for the remaining layers plus a graduation exam. One purchase, not a subscription. Product ID: unlock.lifetime.
+Continue through Q/K/V, Softmax, multiple heads, position, residual connections, generation and training concepts. Small calculation questions help you check your understanding. The course is designed for about two hours, at your own pace.
 
-Built for engineers who can call an API but cannot draw Q·K, students who copy √dₖ without a model, and career-switchers still reading model cards as vocabulary lists.
+Four lessons are free. One non-consumable purchase unlocks the remaining nine lessons and practice assessment. Purchases can be restored. See the App Store for your local price.
 
-The matrices on the bench are computed, not faked.
+No account is required. Progress and your first assessment result stay on your device. The interface and notes are available in English and Chinese; some experiments use a Chinese toy vocabulary.
+
+Experiments use real formulas with small demonstration data. Handwritten rules, random weights and explanatory cards are labeled. They demonstrate mechanisms, not the capabilities of a trained large language model.

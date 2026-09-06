@@ -1,1 +1,1 @@
-LLM을 열어보다
+Transformer 원리 직접 체험

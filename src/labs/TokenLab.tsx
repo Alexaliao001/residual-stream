@@ -14,7 +14,7 @@ const MERGES: [string, string][] = [
   ["开", "心"],
 ];
 
-function applyMerges(chars: string[], n: number): string[] {
+export function applyMerges(chars: string[], n: number): string[] {
   let tokens = chars.slice();
   for (const [a, b] of MERGES.slice(0, n)) {
     const next: string[] = [];
@@ -33,7 +33,7 @@ export function TokenLab({ onEvent }: LabProps) {
   useLang();
   const [text, setText] = useState("lowest 不开心");
   const [n, setN] = useState(4);
-  const chars = useMemo(() => [...text.replace(/\s+/g, "·")], [text]);
+  const chars = useMemo(() => [...text.replace(/ /g, "·")], [text]);
   const tokens = applyMerges(chars, n);
 
   return (
@@ -63,8 +63,8 @@ export function TokenLab({ onEvent }: LabProps) {
       </div>
       <p className="note">
         {pick({
-          zh: "起点是字符（空格写成 ·）。每一步合并词表里最常见的一对——BPE 的缩影。",
-          en: "The starting point is characters (spaces written as ·). Each step merges the vocabulary’s most common pair — BPE in miniature.",
+          zh: "起点是字符（每个空格写成 ·）。滑杆逐条应用一份手工合并规则，不会从当前输入统计词频，也不是实际模型的 tokenizer。",
+          en: "Start from characters (each space is ·). The slider applies a hand-written merge list; it does not count pairs in your input and is not a real model tokenizer.",
         })}
       </p>
       <div className="token-row" style={{ marginTop: 10 }}>
@@ -76,8 +76,8 @@ export function TokenLab({ onEvent }: LabProps) {
       </div>
       <p className="note" style={{ marginTop: 10 }}>
         {pick({
-          zh: `现在 ${tokens.length} 个 token。合并越多，常见组合越整块，罕见组合仍是零件。`,
-          en: `Now ${tokens.length} tokens. More merges: common combos become chunks; rare ones stay parts.`,
+          zh: `现在 ${tokens.length} 个 token。只合并规则中指定的相邻组合；结果取决于规则顺序。`,
+          en: `Now ${tokens.length} tokens. Only pairs in the merge list are joined; rule order affects the result.`,
         })}
       </p>
     </div>

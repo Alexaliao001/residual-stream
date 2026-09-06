@@ -188,14 +188,9 @@ const near = (a: number, b: number, eps = 1e-6) => Math.abs(a - b) < eps;
   for (const [cid, steps] of Object.entries(LESSONS)) {
     ok(`lesson ${cid} step ids unique`, new Set(steps.map((s) => s.id)).size === steps.length);
     ok(`lesson ${cid} starts with read`, steps[0]!.kind === "read");
-    const quizIds = new Set(chapterById(cid)!.quiz.map((q) => q.id));
     for (const s of steps) {
       if (s.kind === "check" || s.kind === "predict") {
         ok(`lesson ${cid}/${s.id} answer in range`, s.answer >= 0 && s.answer < s.choices.length);
-      }
-      if (s.kind === "check") {
-        const qid = s.id.split("-").slice(1).join("-");
-        ok(`lesson ${cid} check ${s.id} references real quiz`, quizIds.has(qid), qid);
       }
     }
   }
@@ -204,7 +199,7 @@ const near = (a: number, b: number, eps = 1e-6) => Math.abs(a - b) < eps;
     predict: ["pick", "reset"],
     token: ["merges-set"],
     embed: ["pair-set"],
-    loom: ["query-set", "text-set"],
+    loom: ["query-set", "text-set", "causal-set"],
     qkv: ["pair-set"],
     softmax: ["temp-set", "dim-set"],
     mask: ["causal-set"],
@@ -240,8 +235,8 @@ const near = (a: number, b: number, eps = 1e-6) => Math.abs(a - b) < eps;
     ["token", "token-d2", { type: "merges-set", n: 8 }, { type: "merges-set", n: 4 }],
     ["embed", "embed-d1", { type: "pair-set", a: "猫", b: "狗", cos: 0.93 }, { type: "pair-set", a: "我", b: "你", cos: 0.9 }],
     ["embed", "embed-d2", { type: "pair-set", a: "猫", b: "黑", cos: -0.4 }, { type: "pair-set", a: "猫", b: "狗", cos: 0.9 }],
-    ["loom", "loom-d1", { type: "query-set", index: 2, total: 3 }, { type: "query-set", index: 0, total: 3 }],
-    ["loom", "loom-d2", { type: "text-set", joined: "今天天气好" }, { type: "text-set", joined: "我爱猫" }],
+    ["loom", "loom-unmask", { type: "causal-set", on: false }, { type: "causal-set", on: true }],
+    ["loom", "loom-remask", { type: "causal-set", on: true }, { type: "causal-set", on: false }],
     ["qkv", "qkv-d1", { type: "pair-set", qi: 1, kj: 2, score: 1, isMax: false }, { type: "pair-set", qi: 0, kj: 0, score: 0, isMax: false }],
     ["qkv", "qkv-d2", { type: "pair-set", qi: 1, kj: 2, score: 2, isMax: true }, { type: "pair-set", qi: 0, kj: 0, score: 0, isMax: false }],
     ["softmax", "softmax-d1", { type: "temp-set", t: 0.2 }, { type: "temp-set", t: 1 }],

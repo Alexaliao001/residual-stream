@@ -1,1 +1,1 @@
-把 LLM 拧开
+亲手理解 Transformer 架构

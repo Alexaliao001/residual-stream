@@ -17,7 +17,7 @@ export function Quiz({ questions, onPass }: Props) {
 
   return (
     <section className="quiz" aria-labelledby="quiz-title">
-      <h3 id="quiz-title">{pick({ zh: "十道判断", en: "Ten judgments" })}</h3>
+      <h3 id="quiz-title">{pick({ zh: "情境练习", en: "Scenario practice" })}</h3>
       {questions.map((q, i) => (
         <div key={q.id} style={{ marginTop: 14 }}>
           <p>
@@ -35,6 +35,7 @@ export function Quiz({ questions, onPass }: Props) {
                 key={ci}
                 className={cls}
                 aria-pressed={sel}
+                disabled={submitted}
                 onClick={() => {
                   if (submitted) return;
                   feedback.tap();

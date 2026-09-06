@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { burstAt } from "./BurstLayer";
 import { LESSONS } from "../data/lessons";
+import { REFERENCES } from "../data/references";
 import { nextChapter, prevChapter } from "../data/curriculum";
 import { feedback } from "../lib/feedback";
 import { pick, useLang } from "../lib/i18n";
@@ -16,6 +17,7 @@ export function ChapterView(props: {
   chapter: Chapter;
   progress: ProgressState;
   onFinish: (chapterId: string, total: number) => void;
+  onShare: (chapterId: string) => void;
   onOpen: (id: string) => void;
   onProgress: (chapterId: string, done: number, total: number) => void;
 }) {
@@ -26,12 +28,14 @@ function ChapterLesson({
   chapter,
   progress,
   onFinish,
+  onShare,
   onOpen,
   onProgress,
 }: {
   chapter: Chapter;
   progress: ProgressState;
   onFinish: (chapterId: string, total: number) => void;
+  onShare: (chapterId: string) => void;
   onOpen: (id: string) => void;
   onProgress: (chapterId: string, done: number, total: number) => void;
 }) {
@@ -91,7 +95,7 @@ function ChapterLesson({
           {String(chapter.index).padStart(2, "0")} · {pick(chapter.kicker)}
           <span className="head-meta">
             {chapter.durationMin} {pick({ zh: "分钟", en: "min" })}
-            {mastered ? pick({ zh: " · 已点亮", en: " · lit" }) : ""}
+            {mastered ? pick({ zh: " · 已完成", en: " · completed" }) : ""}
           </span>
         </div>
         <h1>{pick(chapter.title)}</h1>
@@ -103,7 +107,7 @@ function ChapterLesson({
       {lesson.finished && (
         <section className="banner">
           <p>
-            <strong>{pick({ zh: "这一层点亮了。", en: "This layer is lit." })}</strong>
+            <strong>{pick({ zh: "这一课完成了。", en: "This lesson is complete." })}</strong>
             {pick({ zh: "讲义折在下面，随时翻。", en: "The lecture notes fold below — flip them anytime." })}
           </p>
           <div className="cta-row">
@@ -115,11 +119,14 @@ function ChapterLesson({
               </button>
             ) : (
               <button className="btn gold" onClick={() => onOpen("exam")}>
-                {pick({ zh: "毕业考 →", en: "Final exam →" })}
+                {pick({ zh: "综合练习 →", en: "Practice quiz →" })}
               </button>
             )}
             <button className="btn ghost light" onClick={() => { feedback.tap(); lesson.restart(); }}>
               {pick({ zh: "再走一遍", en: "Walk it again" })}
+            </button>
+            <button className="btn ghost light" onClick={() => onShare(chapter.id)}>
+              {pick({ zh: "分享这一课", en: "Share this lesson" })}
             </button>
           </div>
         </section>
@@ -164,6 +171,14 @@ function ChapterLesson({
             <p className="note">{pick(chapter.transfer)}</p>
           </section>
         </div>
+        <section className="panel">
+          <h3>{pick({ zh: "原始资料", en: "Sources" })}</h3>
+          <ul className="essence">
+            {(REFERENCES[chapter.id] ?? []).map((source) => (
+              <li key={source.url}><a href={source.url} target="_blank" rel="noreferrer">{source.title}</a></li>
+            ))}
+          </ul>
+        </section>
       </details>
 
       <div className="pager">
@@ -184,7 +199,7 @@ function ChapterLesson({
           </button>
         ) : (
           <button className="btn ghost" onClick={() => onOpen("exam")}>
-            {pick({ zh: "毕业考 →", en: "Final exam →" })}
+            {pick({ zh: "综合练习 →", en: "Practice quiz →" })}
           </button>
         )}
       </div>

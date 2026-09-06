@@ -28,6 +28,7 @@ export function loadProgress(): ProgressState {
       lastOpenISO: parsed.lastOpenISO,
       streak: parsed.streak ?? 0,
       shareSeen: parsed.shareSeen ?? {},
+      examFirstAttempt: parsed.examFirstAttempt,
     };
   } catch {
     return emptyProgress();

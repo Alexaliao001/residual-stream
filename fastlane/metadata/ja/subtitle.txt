@@ -1,1 +1,1 @@
-LLMを分解する
+Transformerの仕組みを体験

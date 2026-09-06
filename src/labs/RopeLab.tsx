@@ -39,8 +39,8 @@ export function RopeLab({ onEvent }: LabProps) {
       </div>
       <p className="note">
         {pick({
-          zh: "同一根向量（1,0）在不同位置被旋转。注意力的 Q·K 吃到的是夹角差，也就是相对距离。",
-          en: "The same vector (1,0) rotated at different positions. Attention’s Q·K consumes only the angle difference — the relative distance.",
+          zh: "这里固定内容向量（1,0），只展示一对维度随位置旋转，长度不变。在完整 RoPE 中，固定 Q/K 内容时，位置因素由相对位移决定；点积也依赖内容。",
+          en: "Content is fixed at (1,0): one dimension pair rotates with position while keeping its norm. In full RoPE, with Q/K content fixed, relative displacement determines the positional factor; the dot product also depends on content.",
         })}
       </p>
       <div className="compare">

@@ -7,9 +7,16 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "ios": "npm run build && npx cap sync ios",
+    "ios": "npm run build && npm run check:release && cap sync ios && node scripts/check-release-resources.mjs ios/App/App/public",
     "ios:open": "npm run ios && npx cap open ios",
-    "shots": "node scripts/capture-shots.mjs"
+    "shots": "node scripts/capture-shots.mjs",
+    "test": "tsx scripts/unit-check.mts && tsx scripts/curriculum-regression.mts && tsx scripts/entitlement-regression.mts && tsx scripts/smoke.ts",
+    "test:flow": "tsx scripts/flow-check.mjs",
+    "test:funnel": "node scripts/funnel-check.mjs",
+    "test:curriculum-ui": "tsx scripts/curriculum-ui-regression.mts",
+    "test:production": "node scripts/production-check.mjs",
+    "build:shots": "tsc --noEmit && vite build --mode screenshots --outDir dist-shots",
+    "check:release": "node scripts/check-release-resources.mjs dist"
   },
   "dependencies": {
     "@capacitor/android": "^8.5.0",
@@ -28,6 +35,9 @@
     "@types/react": "^19.1.12",
     "@types/react-dom": "^19.1.9",
     "@vitejs/plugin-react": "^5.0.2",
+    "esbuild": "^0.28.2",
+    "puppeteer-core": "^25.10.0",
+    "tsx": "^4.23.13",
     "typescript": "^5.9.2",
     "vite": "^7.1.5"
   }

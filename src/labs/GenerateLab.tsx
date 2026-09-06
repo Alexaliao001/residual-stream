@@ -10,6 +10,7 @@ export function GenerateLab({ onEvent }: LabProps) {
   const [seq, setSeq] = useState<string[]>(["<bos>", "我"]);
   const [temp, setTemp] = useState(0.8);
   const [log, setLog] = useState<string[]>([]);
+  const atLimit = seq.length >= 12;
   const lastStream = useMemo(() => {
     const xs = embedTokens(seq);
     const { out } = transformerBlock(xs, true);
@@ -21,10 +22,11 @@ export function GenerateLab({ onEvent }: LabProps) {
     .slice(0, 6);
 
   function step() {
+    if (atLimit) return;
     feedback.select();
     const i = sampleCategorical(probs, Math.random);
     const tok = TOY_VOCAB[i]!;
-    setSeq((s) => [...s, tok].slice(0, 12));
+    setSeq((s) => [...s, tok]);
     setLog((l) =>
       [
         pick({
@@ -40,7 +42,7 @@ export function GenerateLab({ onEvent }: LabProps) {
   return (
     <div>
       <div className="lab-toolbar">
-        <button className="btn gold" onClick={step}>
+        <button className="btn gold" onClick={step} disabled={atLimit}>
           {pick({ zh: "生成下一个", en: "Generate next" })}
         </button>
         <button
@@ -70,6 +72,7 @@ export function GenerateLab({ onEvent }: LabProps) {
           />
         </label>
       </div>
+      {atLimit && <p className="note" role="status">{pick({ zh: "已到 12 个 token 的演示上限。点「重置」再试一次。", en: "The 12-token demonstration limit is reached. Reset to try again." })}</p>}
       <div className="token-row" style={{ margin: "8px 0" }}>
         {seq.map((t, i) => (
           <span className="token sel" key={`${t}-${i}`}>
@@ -93,8 +96,8 @@ export function GenerateLab({ onEvent }: LabProps) {
       </div>
       <p className="formula">
         {pick({
-          zh: "新 token 只追加一行 K/V。过去的 K/V 不变，所以可以 cache。softmax 温度不改注意力，只改最后这张词表分布。",
-          en: "A new token appends just one K/V row. Past K/V never change, so they can be cached. Softmax temperature never touches attention — only this final vocabulary distribution.",
+          zh: "本实验每一步重算前缀，未实现 KV cache。实际增量推理可复用每层过去的 K/V，只计算新位置；温度只改最后的采样分布。",
+          en: "This experiment recomputes the prefix; it does not implement a KV cache. Incremental inference can reuse past K/V in each layer and compute the new position only. Temperature changes only the final sampling distribution.",
         })}
       </p>
       {log.map((l, i) => (

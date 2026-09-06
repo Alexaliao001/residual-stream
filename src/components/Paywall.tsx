@@ -1,47 +1,60 @@
 import { useEffect, useState } from "react";
 import { CHAPTERS } from "../data/curriculum";
 import { feedback } from "../lib/feedback";
-import { hydrateEntitlement, loadStorePrice, purchaseLifetime, restoreLifetime } from "../lib/iap";
+import { loadStorePrice, purchaseLifetime, restoreLifetime } from "../lib/iap";
 import { pick, useLang } from "../lib/i18n";
-import {
-  APP_STORE_URL,
-  PRICE,
-  hasPro,
-  identityCopy,
-  purchaseSurface,
-} from "../lib/product";
+import { APP_STORE_RELEASED, APP_STORE_URL, FREE_CHAPTERS, hasPro, purchaseSurface } from "../lib/product";
 import { go, continueAfterUnlock } from "../lib/router";
-import type { Identity } from "../types";
 
-export function Paywall({ identity }: { identity: Identity | null }) {
+export function Paywall() {
   useLang();
   const surface = purchaseSurface();
-  const echo = pick(identityCopy(identity).echo);
-  const rest = CHAPTERS.length - 3;
-  const [price, setPrice] = useState(`${PRICE.cny} · ${PRICE.usd}`);
+  const rest = CHAPTERS.length - FREE_CHAPTERS.length;
+  const [price, setPrice] = useState<string | null>(null);
+  const [loadingPrice, setLoadingPrice] = useState(surface === "native");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const unlocked = hasPro();
+  const webPending = surface === "store-link" && !APP_STORE_RELEASED;
 
   useEffect(() => {
-    void hydrateEntitlement();
-    void loadStorePrice().then(setPrice);
-  }, []);
+    if (surface !== "native") return;
+    let active = true;
+    void loadStorePrice().then((value) => {
+      if (active) {
+        setPrice(value);
+        setLoadingPrice(false);
+      }
+    });
+    return () => { active = false; };
+  }, [surface]);
+
+  async function retryPrice() {
+    setLoadingPrice(true);
+    setPrice(await loadStorePrice());
+    setLoadingPrice(false);
+  }
 
   async function buy() {
     feedback.tap();
+    if (unlocked) {
+      continueAfterUnlock();
+      return;
+    }
     if (surface === "store-link") {
-      location.href = APP_STORE_URL;
+      if (APP_STORE_RELEASED) location.href = APP_STORE_URL;
       return;
     }
     setBusy(true);
     setErr(null);
     try {
-      const r = await purchaseLifetime();
-      if (r.ok) {
+      const result = await purchaseLifetime();
+      if (result.ok) {
         feedback.celebrate();
         continueAfterUnlock();
-      } else if (!r.cancelled) setErr(r.message ?? pick({ zh: "没买成。", en: "Purchase failed." }));
+      } else if (!result.cancelled) {
+        setErr(result.message ?? pick({ zh: "购买未完成，请重试。", en: "Purchase was not completed. Please try again." }));
+      }
     } finally {
       setBusy(false);
     }
@@ -51,53 +64,60 @@ export function Paywall({ identity }: { identity: Identity | null }) {
     setBusy(true);
     setErr(null);
     try {
-      const r = await restoreLifetime();
-      if (r.ok) {
+      const result = await restoreLifetime();
+      if (result.ok) {
         feedback.success();
         continueAfterUnlock();
-      } else setErr(r.message ?? pick({ zh: "没有找到购买记录。", en: "No purchase found." }));
+      } else setErr(result.message ?? pick({ zh: "没有找到购买记录。", en: "No purchase found." }));
     } finally {
       setBusy(false);
     }
   }
 
-  const cta =
-    surface === "native"
-      ? pick({ zh: `拧开注意力 · ${price}`, en: `Unlock attention · ${price}` })
+  const cta = unlocked
+    ? pick({ zh: "继续学习", en: "Continue learning" })
+    : surface === "native"
+      ? price
+        ? pick({ zh: `一次性解锁 · ${price}`, en: `Lifetime unlock · ${price}` })
+        : pick({ zh: "等待商品价格", en: "Waiting for product price" })
       : surface === "local"
-        ? pick({ zh: "拧开注意力（本机兑换）", en: "Unlock attention (redeem on this device)" })
-        : pick({ zh: "到 App Store 购买", en: "Buy on the App Store" });
+        ? pick({ zh: "本机模拟解锁 · 不会收费", en: "Simulate local unlock · no charge" })
+        : webPending
+          ? pick({ zh: "iPhone 版待审核 · 暂不可购买", en: "iPhone app awaiting review · unavailable" })
+          : pick({ zh: "前往 App Store", en: "View on the App Store" });
 
   return (
     <div className="gate">
-      <p className="kicker">{pick({ zh: "第 4 层门口", en: "Door of layer 4" })}</p>
-      <h1>{pick({ zh: "注意力还锁着。", en: "Attention is still locked." })}</h1>
+      <p className="kicker">{pick({ zh: "继续理解 Transformer", en: "Continue exploring Transformers" })}</p>
+      <h1>{pick({ zh: "把注意力，连成完整的生成过程。", en: "Connect attention to the full generation process." })}</h1>
       <p className="lede">
-        {echo}{" "}
         {pick({
-          zh: "前三层已经证明这台仪器在算真矩阵。下一层会把句子织成热力图——「我」看不见「猫」，因为未来还不存在。",
-          en: "The first three layers proved this instrument computes real matrices. The next one weaves sentences into heatmaps — “I” cannot see “cat”, because the future does not exist yet.",
+          zh: `前 ${FREE_CHAPTERS.length} 课包含预测、切词、向量与注意力实验。接下来的 ${rest} 课，带你拆解 Q/K/V、残差连接与采样，并用综合练习检验自己的解释。`,
+          en: `The first ${FREE_CHAPTERS.length} lessons include prediction, tokenization, embeddings, and attention. Continue with ${rest} lessons on Q/K/V, residual connections, and sampling, then check your explanations in a practice quiz.`,
         })}
       </p>
       <p className="formula">
-        {pick({ zh: `终身拧开其余 ${rest} 层 + 毕业考`, en: `Lifetime unlock: the remaining ${rest} layers + final exam` })}
-        <br />
-        <b>{price}</b>
-        {"  "}
-        {pick({ zh: "一次。不是年费。", en: "once. Not a subscription." })}
+        {pick({ zh: `一次性解锁其余 ${rest} 课与综合练习`, en: `Lifetime access to ${rest} more lessons and the practice quiz` })}
+        {surface === "native" && price && <><br /><b>{price}</b></>}
       </p>
       <p className="note">
-        {pick({
-          zh: `对比：Brilliant 年费大约 $150，目录很宽。这里只有 13 颗螺丝，所以卖买断。数字内容走 Apple 内购（${PRICE.sku}），不导到微信付款。`,
-          en: `For comparison, Brilliant is ~$150/year with a broad catalog. This one has just 13 screws, so it sells as a one-time unlock. Digital goods go through Apple in-app purchase (${PRICE.sku}).`,
-        })}
+        {webPending
+          ? pick({ zh: "iPhone 版本正在等待 App Store 审核，当前网页无法购买。你可以完整体验前 4 课。", en: "The iPhone app is awaiting App Store review. Purchases are unavailable on the web. All 4 free lessons are available to try." })
+          : pick({ zh: "一次购买，无自动续费。已购买的用户可在 iPhone App 内恢复购买。", en: "One purchase, no recurring charge. Previous purchases can be restored in the iPhone app." })}
       </p>
+      {surface === "native" && !price && !unlocked && (
+        <p className="note" role="status">
+          {loadingPrice
+            ? pick({ zh: "正在读取 App Store 商品价格…", en: "Loading the App Store price…" })
+            : <>{pick({ zh: "暂时无法读取商品价格。", en: "The product price is temporarily unavailable." })}{" "}<button className="text-link" onClick={() => void retryPrice()}>{pick({ zh: "重试", en: "Retry" })}</button></>}
+        </p>
+      )}
       <div className="cta-row">
-        <button className="btn gold" disabled={busy} onClick={() => void buy()}>
-          {busy ? pick({ zh: "在等 App Store…", en: "Waiting for the App Store…" }) : cta}
+        <button className="btn gold" disabled={busy || (!unlocked && (webPending || (surface === "native" && !price)))} onClick={() => void buy()}>
+          {busy ? pick({ zh: "正在处理…", en: "Processing…" }) : cta}
         </button>
-        <button className="btn ghost" onClick={() => go({ name: "chapter", id: "predict" })}>
-          {pick({ zh: "再免费玩一遍预言机", en: "Play the free predictor again" })}
+        <button className="btn ghost" onClick={() => go({ name: "chapter", id: "loom" })}>
+          {pick({ zh: "体验免费注意力实验", en: "Try the free attention experiment" })}
         </button>
       </div>
       {surface === "native" && (
@@ -107,7 +127,7 @@ export function Paywall({ identity }: { identity: Identity | null }) {
           </button>
         </p>
       )}
-      {err && <p className="pay-err">{err}</p>}
+      {err && <p className="pay-err" role="alert">{err}</p>}
       {unlocked && <p className="note">{pick({ zh: "当前：已解锁。", en: "Current status: unlocked." })}</p>}
     </div>
   );

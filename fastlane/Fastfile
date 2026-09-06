@@ -1,18 +1,99 @@
 default_platform(:ios)
 
+# API key auth — reads ~/.appstoreconnect/api_key.json by default via app_store_connect_api_key.
+def api_key
+  app_store_connect_api_key(
+    key_filepath: ENV["ASC_KEY_PATH"] || File.expand_path("~/.appstoreconnect/private_keys/AuthKey_78395C3BKQ.p8"),
+    key_id: ENV["ASC_KEY_ID"] || "78395C3BKQ",
+    issuer_id: ENV["ASC_ISSUER"] || "5e2f26c2-ccea-4735-af56-3920696b1cf8",
+    duration: 1200,
+    in_house: false,
+  )
+end
+
 platform :ios do
-  desc "Upload metadata and screenshots. Requires App Store Connect API key env."
-  lane :metadata do
+  desc "Build production web resources, synchronize iOS, and reject preview or stale assets."
+  lane :prepare_ios do
+    Dir.chdir(File.expand_path("..", __dir__)) do
+      sh("npm", "test")
+      sh("npm", "run", "build")
+      sh("node", "scripts/check-release-resources.mjs", "dist")
+      sh("npx", "cap", "sync", "ios")
+      sh("node", "scripts/check-release-resources.mjs", "ios/App/App/public")
+    end
+  end
+
+  desc "Create a production App Store archive locally without uploading it."
+  lane :archive do
+    prepare_ios
+    build_app(
+      project: File.expand_path("../ios/App/App.xcodeproj", __dir__),
+      scheme: "App",
+      configuration: "Release",
+      clean: true,
+      codesigning_identity: "Apple Distribution: Fortune Insight, LLC (DZ9BFS26A5)",
+      xcargs: "DEVELOPMENT_TEAM=DZ9BFS26A5 CODE_SIGN_STYLE=Manual PROVISIONING_PROFILE_SPECIFIER='Residual Stream App Store'",
+      export_method: "app-store",
+      export_options: {
+        method: "app-store-connect",
+        destination: "export",
+        signingStyle: "manual",
+        teamID: "DZ9BFS26A5",
+        signingCertificate: "Apple Distribution",
+        provisioningProfiles: { "app.residualstream.lab" => "Residual Stream App Store" },
+        manageAppVersionAndBuildNumber: false,
+        uploadSymbols: false,
+      },
+      output_directory: "/tmp/rs-release-ipa",
+      output_name: "ResidualStream.ipa",
+      archive_path: "/tmp/rs-release.xcarchive",
+    )
+    Dir.chdir(File.expand_path("..", __dir__)) do
+      sh("node", "scripts/check-release-resources.mjs", "/tmp/rs-release.xcarchive/Products/Applications/App.app/public")
+    end
+  end
+
+  desc "Upload metadata and screenshots only. Run after the app record exists."
+  lane :metadata do |opts|
+    key = api_key
     deliver(
+      api_key: key,
       skip_binary_upload: true,
       skip_screenshots: false,
       overwrite_screenshots: true,
+      skip_metadata: false,
       force: true,
+      precheck_include_in_app_purchases: false,
+      run_precheck_before_submit: false,
       metadata_path: "fastlane/metadata",
       screenshots_path: "fastlane/screenshots",
       submission_information: {
-        add_id_info_uses_idfa: false
-      }
+        add_id_info_uses_idfa: false,
+      },
+    )
+  end
+
+  desc "Full ship: metadata + screenshots + upload IPA + submit for review."
+  lane :ship do
+    archive
+    key = api_key
+    deliver(
+      api_key: key,
+      ipa: "/tmp/rs-release-ipa/ResidualStream.ipa",
+      skip_screenshots: false,
+      overwrite_screenshots: true,
+      skip_metadata: false,
+      force: true,
+      precheck_include_in_app_purchases: false,
+      run_precheck_before_submit: false,
+      submit_for_review: true,
+      automatic_release: false,
+      phased_release: true,
+      metadata_path: "fastlane/metadata",
+      screenshots_path: "fastlane/screenshots",
+      submission_information: {
+        add_id_info_uses_idfa: false,
+      },
     )
   end
 end

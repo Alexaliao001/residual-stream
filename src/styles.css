@@ -524,6 +524,19 @@ a {
   min-width: 0;
 }
 
+.nav-title small {
+  display: block;
+  font-size: 10px;
+  color: #aaa4b8;
+  line-height: 1.4;
+}
+
+.nav-access {
+  margin: 0 10px;
+  color: #aaa4b8;
+  font-size: 11px;
+}
+
 .lock-tag {
   font-family: var(--mono);
   font-size: 9px;
@@ -535,28 +548,6 @@ a {
 .nav a.locked .node {
   border-style: dashed;
   border-color: var(--filament);
-}
-
-.id-switch {
-  display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
-  gap: 4px;
-  padding: 0 6px;
-}
-
-.id-switch button {
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: transparent;
-  color: #9a95a8;
-  border-radius: 8px;
-  padding: 6px 4px;
-  font-size: 11px;
-}
-
-.id-switch button.on {
-  color: #f0b07a;
-  border-color: rgba(224, 122, 61, 0.45);
-  background: rgba(224, 122, 61, 0.12);
 }
 
 .side-preview {
@@ -583,50 +574,6 @@ a {
   letter-spacing: -0.04em;
   line-height: 1.08;
   margin: 8px 0 12px;
-}
-
-.id-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-  margin-top: 24px;
-}
-
-.id-card {
-  text-align: left;
-  border: 1px solid var(--card-edge);
-  background: var(--sheet);
-  border-radius: 18px;
-  padding: 18px 16px 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  min-height: 188px;
-  transition: border-color 0.15s ease, transform 0.15s ease;
-}
-
-.id-card:hover {
-  border-color: var(--filament);
-  transform: translateY(-2px);
-}
-
-.id-card strong {
-  font-family: var(--display);
-  font-size: 20px;
-  font-weight: 600;
-}
-
-.id-card span {
-  color: var(--mute);
-  flex: 1;
-  font-size: 14px;
-}
-
-.id-card em {
-  font-style: normal;
-  color: var(--filament-dim);
-  font-family: var(--mono);
-  font-size: 12px;
 }
 
 .resume {
@@ -796,6 +743,7 @@ a {
 }
 
 .main {
+  min-width: 0;
   padding: 32px 40px calc(72px + env(safe-area-inset-bottom, 0px));
   max-width: 1120px;
 }
@@ -1118,6 +1066,10 @@ a {
 .formula b {
   color: #f0b07a;
   font-weight: 600;
+}
+
+.panel .formula {
+  color: #eceaf3;
 }
 
 .lab-toolbar {
@@ -1801,11 +1753,13 @@ a {
 @media (max-width: 960px) {
   .shell {
     grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
   }
   .topbar {
     display: grid;
     grid-template-columns: 64px 1fr 64px;
     align-items: center;
+    align-self: start;
     position: sticky;
     top: 0;
     z-index: 20;
@@ -1874,12 +1828,6 @@ a {
   }
   .nav .wire {
     display: none;
-  }
-  .id-grid {
-    grid-template-columns: 1fr;
-  }
-  .id-card {
-    min-height: 0;
   }
   .hero,
   .grid-2,

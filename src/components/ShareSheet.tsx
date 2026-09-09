@@ -12,12 +12,14 @@ export function ShareSheet({
   title: Bi;
   onClose: () => void;
 }) {
-  useLang();
+  const currentLang = useLang();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const titleText = pick(title);
-  const text = `残差流 Residual Stream · ${pick({ zh: `完成第 ${layer} 课「${titleText}」`, en: `Completed lesson ${layer}: ${titleText}` })}\n${APP_WEB_URL}`;
+  const shareUrl = `${APP_WEB_URL}?lang=${currentLang}#/chapter/loom`;
+  const invitation = pick({ zh: "免费试试注意力实验：打开/关闭因果掩码，观察哪些位置可以互相取信息。", en: "Try the free attention experiment: turn the causal mask on or off to see which positions can draw information from each other." });
+  const text = `残差流 Residual Stream · ${pick({ zh: `完成第 ${layer} 课「${titleText}」`, en: `Completed lesson ${layer}: ${titleText}` })}\n${invitation}\n${shareUrl}`;
 
   async function share() {
     setBusy(true);
@@ -54,7 +56,7 @@ export function ShareSheet({
           <p>{pick({ zh: "用交互实验理解 Transformer。", en: "Explore Transformers through interactive experiments." })}</p>
         </div>
         {message && <p className={failed ? "pay-err" : "note"} role={failed ? "alert" : "status"}>{message}</p>}
-        <p className="note"><a href={APP_WEB_URL} target="_blank" rel="noreferrer">{APP_WEB_URL}</a></p>
+        <p className="note"><a href={shareUrl} target="_blank" rel="noreferrer">{shareUrl}</a></p>
         <div className="cta-row">
           <button className="btn gold" disabled={busy} onClick={() => void share()}>
             {pick({ zh: "分享", en: "Share" })}

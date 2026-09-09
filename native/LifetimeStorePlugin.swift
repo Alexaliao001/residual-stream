@@ -66,14 +66,10 @@ public class LifetimeStorePlugin: CAPPlugin, CAPBridgedPlugin {
             call.reject("购买未返回有效的终身解锁权益。")
             return
           }
-          let isOwned = try await self.owned()
+          // The verified purchase result is authoritative; currentEntitlements may lag.
           await transaction.finish()
-          self.notifyListeners("entitlementChanged", data: ["owned": isOwned])
-          if isOwned {
-            call.resolve(["ok": true, "owned": true])
-          } else {
-            call.resolve(["ok": false, "owned": false, "message": "还未找到有效的购买权益，请尝试恢复购买。"])
-          }
+          self.notifyListeners("entitlementChanged", data: ["owned": true])
+          call.resolve(["ok": true, "owned": true])
         case .userCancelled:
           call.resolve(["ok": false, "cancelled": true])
         case .pending:
